@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.38** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.39** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -35,7 +35,16 @@ First-party analytics for ProcessWire. All tracking data stays in your own datab
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.38
+## Latest release: 1.0.39
+
+Fixes reported on the forum by matjazp. Thank you!
+
+- Saving the settings no longer switches the bot filter off (it is switched back on during the upgrade, with a notice).
+- Saving the settings no longer resets hidden options to their defaults (e.g. the monthly report options while monthly reports are off) or lists unchanged fields as saved.
+- Better contrast for the comparison buttons and the Reset analytics data button, especially in dark mode.
+- Settings now explain that the Page Edit summary is shown only to roles with the `nativeanalytics-view` permission.
+
+## Previous release: 1.0.38
 
 Security update, reported privately by Adrian (adrianbj). Thank you!
 

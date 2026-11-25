@@ -2,6 +2,25 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.39
+
+### Fixed — saving the settings switched the bot filter off
+- The settings form did not know the default of the **Bot filter** option, so it was shown unchecked although it was active, and the first save of the settings switched it off. After the upgrade, on the first admin page load, a bot filter left off this way is switched back on, with a notice in the admin and a log entry (this runs once, also when the module is updated by uploading the ZIP in the admin). If you had disabled it on purpose, disable it again in the Bot filtering settings.
+### Fixed — settings silently reset on save
+- Checkboxes hidden by a condition (the monthly report options while monthly reports are off, the PrivacyWire helper while consent is off, the 404 bot option while the bot filter is off) were not processed on save, so their saved value was dropped and they fell back to the module default (for example a deliberately disabled **Attach PDF report** came back on). Every save also listed these fields as changed even when nothing was edited.
+- The settings form now uses the same defaults as the module itself. Several options (including **Bot filter**) were missing from the form's own default list, so on a fresh install they appeared unchecked although they were active.
+- Every checkbox now keeps its stored state while hidden and saves a clean `1`/`0`. If you had changed any of these options from their defaults while their parent option was off, check them once after upgrading. The first save may still list some fields once while their values are normalized.
+
+### Accessibility — button contrast
+- The comparison quick links ("Last 7 vs previous 7" etc.) and the **Reset analytics data** button used the lighter success/danger text tones as their background in dark mode, leaving white text at about 2:1 contrast (the light-mode green was 4.1:1). Dedicated fill colours now give at least 5:1 in both light and dark themes (WCAG AA).
+
+### Page Edit summary visibility
+- The setting now states that the Page Edit analytics summary is shown only to users whose role has the `nativeanalytics-view` permission (superusers always). To limit it to certain roles, give that permission only to those roles.
+
+Thanks to matjazp for the reports.
+
+- Updated module version metadata to `1.0.39` / integer `1039`.
+
 ## 1.0.38
 
 ### Security — tracking endpoint size limits and rate limit

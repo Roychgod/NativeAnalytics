@@ -72,6 +72,14 @@
   /* Text color for solid colored buttons/badges (always light) */
   --pwna-on-color:        #ffffff;
 
+  /* Solid fills under --pwna-on-color text. The plain success/danger tokens
+     are lightened in dark mode for use as TEXT, which leaves white text on
+     them at ~2:1. These stay dark enough for >= 5:1 in both themes (WCAG AA). */
+  --pwna-success-fill:        light-dark(#1a7f44, #1e7a43);
+  --pwna-success-fill-strong: light-dark(#146536, #17643a);
+  --pwna-danger-fill:         light-dark(#c62828, #b3261e);
+  --pwna-danger-fill-strong:  light-dark(#a61f1f, #921d17);
+
   --pwna-accent:          var(--pw-main-color, #7c89f8);
 
   --pwna-shadow:          rgba(18, 39, 63, 0.04);
@@ -770,8 +778,8 @@
   justify-content: center;
   white-space: nowrap;
   text-decoration: none !important;
-  background: var(--pwna-danger) !important;
-  border: 1px solid var(--pwna-danger) !important;
+  background: var(--pwna-danger-fill) !important;
+  border: 1px solid var(--pwna-danger-fill) !important;
   color: var(--pwna-on-color) !important;
   box-shadow: none;
 }
@@ -780,8 +788,8 @@
 .pwna-danger-button.ui-state-hover,
 .pwna-danger-button.ui-state-focus,
 .pwna-danger-button:active {
-  background: var(--pwna-danger-strong) !important;
-  border-color: var(--pwna-danger-strong) !important;
+  background: var(--pwna-danger-fill-strong) !important;
+  border-color: var(--pwna-danger-fill-strong) !important;
   color: var(--pwna-on-color) !important;
 }
 
@@ -793,8 +801,8 @@
   justify-content: center;
   white-space: nowrap;
   text-decoration: none !important;
-  background: var(--pwna-success) !important;
-  border: 1px solid var(--pwna-success) !important;
+  background: var(--pwna-success-fill) !important;
+  border: 1px solid var(--pwna-success-fill) !important;
   color: var(--pwna-on-color) !important;
   box-shadow: none;
 }
@@ -803,8 +811,8 @@
 .pwna-quick-link.ui-state-hover,
 .pwna-quick-link.ui-state-focus,
 .pwna-quick-link.ui-state-active {
-  background: var(--pwna-success-strong) !important;
-  border-color: var(--pwna-success-strong) !important;
+  background: var(--pwna-success-fill-strong) !important;
+  border-color: var(--pwna-success-fill-strong) !important;
   color: var(--pwna-on-color) !important;
 }
 .pwna-toolbar code,

@@ -4,7 +4,7 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.38';
+    const VERSION = '1.0.39';
 
     /**
      * Markers that no person's browser carries. Used by the client tracker
@@ -93,7 +93,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1038,
+            'version' => 1039,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
@@ -129,6 +129,12 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $this->applyDefaults();
 
         if(!$this->wire('config')->admin) return; // front end: see hookFrontendReady()
+
+        // One-time settings repair for installs saved with versions before 1.0.39.
+        // Not left to ___upgrade() alone: when the module is updated by uploading a
+        // ZIP in the admin, ProcessWire runs the upgrade on the OLD class that is
+        // already loaded in that request, so new upgrade code never runs there.
+        if((int) $this->settingsRepairVersion < 1039) $this->repairSettingsSavedBefore1039();
 
         $this->maybeHandleMonthlyReportToolRequest();
         $this->maybeHandleMaintenanceToolRequest();
@@ -379,6 +385,48 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             } catch(\Throwable $e) {
                 // non-fatal
             }
+        }
+
+        if((int) $fromVersion < 1039 && (int) $this->settingsRepairVersion < 1039) $this->repairSettingsSavedBefore1039();
+    }
+
+    /**
+     * Before 1.0.39 the settings form did not know the default of some options
+     * (botFilterEnabled among them) and stored an empty value for checkboxes
+     * hidden by showIf. Result: saving the settings once switched the bot filter
+     * off, and hidden options lost their value (stored as null).
+     *
+     * - null values are removed, so the default applies again (as at runtime).
+     * - botFilterEnabled stored as '' is switched back on with a notice: the old
+     *   form showed it unchecked although it was active, so '' almost always
+     *   comes from that bug rather than from a deliberate choice.
+     */
+    protected function repairSettingsSavedBefore1039() {
+        try {
+            $modules = $this->wire('modules');
+            $cfg = $modules->getConfig($this);
+            if(!is_array($cfg)) return;
+            foreach($cfg as $key => $value) {
+                if($value === null && array_key_exists($key, $this->defaults)) {
+                    unset($cfg[$key]);
+                }
+            }
+            if(array_key_exists('botFilterEnabled', $cfg) && $cfg['botFilterEnabled'] === '') {
+                $cfg['botFilterEnabled'] = 1;
+                $this->set('botFilterEnabled', 1);
+                $this->warning(
+                    'The behavioural bot filter has been switched back on. '
+                    . 'In earlier versions, saving the module settings switched it off by mistake. '
+                    . 'If you had disabled it on purpose, disable it again in Bot filtering settings.'
+                );
+                $this->wire('log')->save('native-analytics', 'Upgrade 1.0.39: re-enabled botFilterEnabled (was reset by settings save bug).');
+            }
+            // Mark as done (also on fresh installs) so this runs only once.
+            $cfg['settingsRepairVersion'] = 1039;
+            $this->set('settingsRepairVersion', 1039);
+            $modules->saveConfig($this, $cfg);
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Settings repair on upgrade failed: ' . $e->getMessage());
         }
     }
 
@@ -1055,7 +1103,18 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'honeypotFieldName' => '',
             'honeypotSkipForms' => '',
         ];
-        $data = array_replace($defaults, $data);
+        // Same defaults as runtime: the class $defaults are the single source
+        // (this list lacked several, e.g. botFilterEnabled), and a stored null
+        // means "use the default" exactly as applyDefaults() treats it at runtime.
+        // Otherwise the form would show such options as off and saving it
+        // would switch them off.
+        try {
+            $classDefaults = (new \ReflectionClass(__CLASS__))->getDefaultProperties()['defaults'] ?? [];
+        } catch(\Throwable $e) {
+            $classDefaults = [];
+        }
+        $defaults = array_replace(is_array($classDefaults) ? $classDefaults : [], $defaults);
+        $data = array_replace($defaults, array_filter($data, function($value) { return $value !== null; }));
         $wrapper = new InputfieldWrapper();
 
         $f = $wire->modules->get('InputfieldCheckbox');
@@ -1574,6 +1633,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f->label = 'Show page analytics summary in Page Edit';
         $f->checked = !empty($data['showPageEditAnalytics']);
         $f->description = 'Show a compact NativeAnalytics summary at the bottom of each page edit screen. Disable this if you prefer a cleaner Page Edit form.';
+        $f->notes = 'Visible only to users whose role has the nativeanalytics-view permission (superusers always see it). To limit it to certain roles, add that permission only to those roles in Access > Roles.';
         $wrapper->add($f);
 
 
@@ -1839,6 +1899,24 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f->value = (string) ($data['honeypotSkipForms'] ?? '');
         $f->description = 'Comma-separated form id attributes that must not get the honeypot (for example forms posting to external services).';
         $wrapper->add($f);
+
+        // ------------------------------------------------------------------
+        // Checkbox values: make every checkbox carry its stored state as 1/0.
+        //
+        // A checkbox hidden by an unmet showIf (e.g. the monthly report
+        // options while monthly reports are off) is not processed on save,
+        // so its 'value' attribute keeps the Inputfield default ''. ProcessModule
+        // then saved that '' over the stored setting (silently switching
+        // defaults such as "Attach PDF" off) and listed the field as changed
+        // on every save. With value = 1/0 and uncheckedValue = 0, unprocessed
+        // checkboxes keep their setting and processed ones save 1/0.
+        // ------------------------------------------------------------------
+        foreach($wrapper->getAll() as $inputfield) {
+            if(!$inputfield instanceof InputfieldCheckbox) continue;
+            $isOn = (bool) $inputfield->attr('checked');
+            $inputfield->set('uncheckedValue', 0);
+            $inputfield->attr('value', $isOn ? 1 : 0);
+        }
 
         // ------------------------------------------------------------------
         // Reorganize the flat field list into grouped, collapsible fieldsets

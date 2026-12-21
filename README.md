@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.39** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.46** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -16,41 +16,38 @@ First-party analytics for ProcessWire. All tracking data stays in your own datab
 - **Privacy:** cookie-less mode, consent gate, PrivacyWire helper, respects GPC and Do Not Track
 - **Reports:** CSV, PDF and DOCX exports, optional monthly email reports
 - **Admin:** dashboard with tabs, per-page stats in the page editor, data retention and cleanup tools
+- **Languages:** fully translatable; Slovenian, German, Croatian, Spanish, French and Italian included and installed automatically
 - **Developers:** hooks `shouldTrack`, `beforeSaveHit`, `beforeSaveEvent`, `honeypotTriggered`, optional form spam honeypot
 
 ## Requirements
 
 - ProcessWire 3.0.173+
-- PHP 7.4+
-- LazyCron (core module)
-- `ZipArchive` for DOCX export
+- PHP 7.4+ with the `json` and `mbstring` extensions
+- MySQL / MariaDB with InnoDB
+- LazyCron (ProcessWire core module) — installed automatically with NativeAnalytics
+- Optional: a writable `site/assets/cache/`, `ZipArchive` for DOCX export
+
+The installer checks all of this first. If a requirement is missing, nothing is installed and the message says what to fix. Afterwards, **System check** at the top of the module settings shows the same list and when the scheduled tasks last ran.
 
 ## Installation
 
 1. Copy the `NativeAnalytics` folder to `/site/modules/`.
-2. **Modules → Refresh**, then install **NativeAnalytics** (the dashboard installs with it).
+2. **Modules → Refresh**, then install **NativeAnalytics** (the dashboard and LazyCron install with it).
 3. Open **Admin → Analytics**. Settings are under **Modules → Configure → NativeAnalytics**.
 
 ## Upgrading
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.39
+## Latest release: 1.0.46
 
-Fixes reported on the forum by matjazp. Thank you!
+- **Three more bundled translations: Español, Français, Italiano** — next to Slovenščina, Deutsch and Hrvatski. On multi-language sites the translation is installed automatically into the matching language (recognised by its name or title, e.g. `fr`, `french`, `Français`); phrases you translated yourself are kept.
+- The translations are ordinary ProcessWire translation files in `languages/` (`sl`, `de`, `hr`, `es`, `fr`, `it`), so you can edit them under *Setup → Languages*, or install them by hand under *Module information → Languages → install translations*.
+- Fix: the dashboard range line ("Last 30 days") is now translated too.
 
-- Saving the settings no longer switches the bot filter off (it is switched back on during the upgrade, with a notice).
-- Saving the settings no longer resets hidden options to their defaults (e.g. the monthly report options while monthly reports are off) or lists unchanged fields as saved.
-- Better contrast for the comparison buttons and the Reset analytics data button, especially in dark mode.
-- Settings now explain that the Page Edit summary is shown only to roles with the `nativeanalytics-view` permission.
+## Previous release: 1.0.45
 
-## Previous release: 1.0.38
-
-Security update, reported privately by Adrian (adrianbj). Thank you!
-
-- Tracking endpoint refuses requests over 8 KB, and event extra data is capped at 2 KB.
-- New setting: max tracking requests per IP per minute (default 240, 0 disables).
-- CSV exports are protected against formula injection in Excel and Google Sheets.
+- Bundled translations introduced (Slovenian, German, Croatian) with automatic install; every translatable phrase is found by ProcessWire's translator.
 
 Full history: [CHANGELOG.md](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md)
 

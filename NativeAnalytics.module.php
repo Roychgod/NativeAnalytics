@@ -4,7 +4,11 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.39';
+    const VERSION = '1.0.46';
+    /** Same version as the integer used in module info. Read from code, never from the module info cache. */
+    const VERSION_INT = 1046;
+    /** Bump when the bundled translation files in /languages/ change. */
+    const TRANSLATIONS_VERSION = 2;
 
     /**
      * Markers that no person's browser carries. Used by the client tracker
@@ -28,7 +32,22 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     const GOALS_TABLE = 'pwna_goals';
     const GOAL_DAILY_TABLE = 'pwna_goal_daily';
     const ATTRIBUTION_TABLE = 'pwna_attribution';
+    const TOTALS_TABLE = 'pwna_totals_daily';
+    const DIMS_TABLE = 'pwna_dims_daily';
+    /** Dimensions kept per day in DIMS_TABLE (hit columns), plus 'channel' from attribution. */
+    const DIM_COLUMNS = ['referrer_host', 'search_term', 'browser', 'device_type', 'os'];
+    const MIN_PHP_VERSION = '7.4.0';
+    const MIN_PW_VERSION = '3.0.173';
     const CURRENT_VISITORS_FETCH_LIMIT = 1000;
+
+    /** @var bool True when the automatic hash salt was derived and not yet stored. */
+    protected $saltAutoPending = false;
+
+    /** @var string|null Request cache for getOldestRawHitDay(). */
+    protected $oldestRawHitDay = null;
+
+    /** @var string|null Request cache for getAggregateBoundaryDay(). */
+    protected $aggregateBoundaryDay = null;
 
     protected $defaults = [
         'schemaCheckedVersion' => 0,
@@ -87,26 +106,45 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         'honeypotAction' => 'flag',
         'honeypotFieldName' => '',
         'honeypotSkipForms' => '',
+        'autoInstallTranslations' => 1,
+    ];
+
+    /**
+     * Bundled translations (languages/<code>.csv) and the language names or
+     * titles they are matched to. ProcessWire has no language codes of its
+     * own, so a site language is recognised by its name or title.
+     */
+    protected $bundledLanguages = [
+        'sl' => ['sl', 'slo', 'si', 'slv', 'slovenian', 'slovene', 'slovenscina', 'slovenščina', 'slovensko', 'slovenski'],
+        'de' => ['de', 'deu', 'ger', 'german', 'deutsch', 'nemscina', 'nemščina'],
+        'hr' => ['hr', 'hrv', 'cro', 'croatian', 'hrvatski', 'hrvascina', 'hrvaščina'],
+        'es' => ['es', 'spa', 'esp', 'spanish', 'espanol', 'español', 'castellano', 'spanscina', 'španščina'],
+        'fr' => ['fr', 'fra', 'fre', 'french', 'francais', 'français', 'francoscina', 'francoščina'],
+        'it' => ['it', 'ita', 'italian', 'italiano', 'italijanscina', 'italijanščina'],
     ];
 
     public static function getModuleInfo() {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1039,
+            'version' => 1046,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
             'icon' => 'line-chart',
             'autoload' => true,
             'singular' => true,
-            'requires' => ['ProcessWire>=3.0.173', 'PHP>=7.4', 'LazyCron'],
+            // LazyCron (ProcessWire core module) is also needed. It is not listed
+            // here on purpose: install() installs it automatically, and a missing
+            // LazyCron would otherwise only block the install with a bare notice.
+            'requires' => ['ProcessWire>=3.0.173', 'PHP>=7.4'],
         ];
     }
 
     public function init() {
         $this->applyDefaults();
         $this->ensureSchema();
+        $this->persistAutoHashSalt();
 
         // Request handling is attached to later boot points so that developer
         // hooks (NativeAnalytics::shouldTrack, ::beforeSaveHit, ...) added in
@@ -135,6 +173,13 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // ZIP in the admin, ProcessWire runs the upgrade on the OLD class that is
         // already loaded in that request, so new upgrade code never runs there.
         if((int) $this->settingsRepairVersion < 1039) $this->repairSettingsSavedBefore1039();
+        if((int) $this->dataRepairVersion < 1040) $this->repairDataBefore1040();
+        // 1044: on installs upgraded to 1.0.41–1.0.43 the backfills ran before
+        // their tables existed and were marked as done. Run both again once.
+        if((int) $this->dataRepairVersion < 1044) $this->backfillDailyAggregateTables();
+        $this->checkRuntimeRequirements();
+        $this->syncSettingsBackup();
+        $this->installBundledTranslations();
 
         $this->maybeHandleMonthlyReportToolRequest();
         $this->maybeHandleMaintenanceToolRequest();
@@ -222,8 +267,30 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             if($this->get($key) === null) $this->set($key, $value);
         }
         if(!$this->hashSalt) {
-            $this->hashSalt = hash('sha256', $this->wire('config')->userAuthSalt . '|' . __FILE__);
+            // No custom salt: use the automatic one. Before 1.0.40 it was derived
+            // from the module's file path on every request, so moving the site or
+            // deploying to another directory silently changed every visitor,
+            // session and IP hash (and the honeypot field name). The derived value
+            // is now stored once (hashSaltAuto) and reused from then on.
+            $auto = (string) $this->get('hashSaltAuto');
+            if(!preg_match('/^[a-f0-9]{64}$/', $auto)) {
+                $auto = hash('sha256', $this->wire('config')->userAuthSalt . '|' . __FILE__);
+                $this->saltAutoPending = true;
+            }
+            $this->hashSalt = $auto;
         }
+    }
+
+    /**
+     * Store the automatic hash salt once, so hashes stay stable when the
+     * installation path changes. Never overwrites a stored or custom salt.
+     */
+    protected function persistAutoHashSalt() {
+        if(!$this->saltAutoPending) return;
+        $this->saltAutoPending = false;
+        $salt = (string) $this->hashSalt;
+        if(!preg_match('/^[a-f0-9]{64}$/', $salt)) return;
+        $this->saveConfigValue('hashSaltAuto', $salt);
     }
 
 
@@ -333,9 +400,32 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     public function install() {
+        // 1. Hard requirements first: nothing is created when one is missing.
+        //    ProcessWire shows the exception as "Unable to install module" and
+        //    removes the module entry again, so the install can simply be retried.
+        $missing = [];
+        foreach($this->getRequirementsReport() as $item) {
+            if($item['required'] && !$item['ok'] && $item['key'] !== 'lazycron') {
+                $missing[] = $item['label'] . ' — ' . $item['detail'] . ($item['fix'] !== '' ? ' ' . $item['fix'] : '');
+            }
+        }
+        if($missing) {
+            throw new WireException(sprintf(__('NativeAnalytics was not installed because the server does not meet its requirements: %s Nothing was changed.', __FILE__), implode(' | ', $missing)));
+        }
+
+        // 2. LazyCron ships with the ProcessWire core but is not installed by
+        //    default. Install it for the user instead of making them go looking.
+        $lazyCronWasInstalled = $this->wire('modules')->isInstalled('LazyCron');
+        if(!$this->ensureLazyCronInstalled()) {
+            throw new WireException(__('NativeAnalytics needs the core module LazyCron (aggregates, clean-up, bot filter and monthly reports run through it) and could not install it automatically. Install "LazyCron" under Modules → Core, then install NativeAnalytics again. Nothing was changed.', __FILE__));
+        }
+        if(!$lazyCronWasInstalled) {
+            $this->message(__('NativeAnalytics: the core module LazyCron was installed automatically (needed for scheduled tasks).', __FILE__));
+        }
+
         $this->ensureSchema(true);
-        $this->createPermission('nativeanalytics-view', 'View NativeAnalytics');
-        $this->createPermission('nativeanalytics-manage', 'Manage NativeAnalytics');
+        $this->createPermission('nativeanalytics-view', __('View NativeAnalytics', __FILE__));
+        $this->createPermission('nativeanalytics-manage', __('Manage NativeAnalytics', __FILE__));
         $this->installDashboardModule();
 
         // Fresh installs default to JS-first tracking (best bot resistance).
@@ -344,13 +434,202 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         try {
             $modules = $this->wire('modules');
             $cfg = $modules->getConfig($this);
+            if(!is_array($cfg)) $cfg = [];
+            // Reinstall: bring back the settings (and the hash salt, so stored
+            // visitor hashes keep matching) from the automatic backup.
+            $backup = $this->getSettingsBackup();
+            if($backup && !$this->configHasUserSettings($cfg)) {
+                $cfg = array_replace($backup, $cfg);
+                unset($cfg['schemaCheckedVersion']);
+                $this->message(__('NativeAnalytics: settings from the previous installation were restored.', __FILE__));
+            }
             if(!isset($cfg['trackingMode']) || $cfg['trackingMode'] === '') {
                 $cfg['trackingMode'] = 'js_first';
-                $modules->saveConfig($this, $cfg);
             }
+            // Nothing to repair or backfill on a fresh install.
+            $cfg['settingsRepairVersion'] = 1039;
+            $cfg['dataRepairVersion'] = 1044;
+            $modules->saveConfig($this, $cfg);
         } catch(\Throwable $e) {
             // non-fatal
         }
+
+        // 3. Optional items: installed fine, but tell the admin what is limited.
+        foreach($this->getRequirementsReport() as $item) {
+            if(!$item['required'] && !$item['ok']) {
+                $this->warning((__('NativeAnalytics:', __FILE__) . ' ') . $item['label'] . ' — ' . $item['detail'] . ($item['fix'] !== '' ? ' ' . $item['fix'] : ''));
+            }
+        }
+        $this->message(__('NativeAnalytics installed. Tracking is active; open Analytics in the admin menu for the dashboard. The settings page lists a full system check.', __FILE__));
+    }
+
+    /**
+     * Install the core LazyCron module when it is not installed yet.
+     *
+     * @return bool True when LazyCron is installed afterwards.
+     */
+    protected function ensureLazyCronInstalled() {
+        $modules = $this->wire('modules');
+        if($modules->isInstalled('LazyCron')) return true;
+        try {
+            if(!$modules->isInstallable('LazyCron', true)) return false;
+            $modules->install('LazyCron');
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Automatic LazyCron install failed: ' . $e->getMessage());
+            return false;
+        }
+        return (bool) $modules->isInstalled('LazyCron');
+    }
+
+    /**
+     * Everything NativeAnalytics needs from the server, as a checklist.
+     *
+     * Used by install() (required items block the install), by the "System
+     * check" panel in the module settings and by the admin notice shown when a
+     * requirement disappears later.
+     *
+     * @return array List of ['key','label','ok'(bool),'required'(bool),'detail','fix'].
+     */
+    public function getRequirementsReport() {
+        $config = $this->wire('config');
+        $modules = $this->wire('modules');
+        $items = [];
+        $add = function($key, $label, $ok, $required, $detail, $fix = '') use (&$items) {
+            $items[] = ['key' => $key, 'label' => $label, 'ok' => (bool) $ok, 'required' => (bool) $required, 'detail' => (string) $detail, 'fix' => $ok ? '' : (string) $fix];
+        };
+
+        $add('php', sprintf(__('PHP %s or newer', __FILE__), substr(self::MIN_PHP_VERSION, 0, 3)),
+            version_compare(PHP_VERSION, self::MIN_PHP_VERSION, '>='), true,
+            sprintf(__('found PHP %s.', __FILE__), PHP_VERSION),
+                __('Switch the site to a newer PHP version in your hosting panel.', __FILE__));
+
+        $pwVersion = (string) $config->version;
+        $add('processwire', sprintf(__('ProcessWire %s or newer', __FILE__), self::MIN_PW_VERSION),
+            $pwVersion === '' || version_compare($pwVersion, self::MIN_PW_VERSION, '>='), true,
+            sprintf(__('found ProcessWire %s.', __FILE__), ($pwVersion !== '' ? $pwVersion : '?')),
+                __('Upgrade the ProcessWire core first.', __FILE__));
+
+        foreach(['json', 'mbstring'] as $ext) {
+            $add('ext_' . $ext, sprintf(__('PHP extension %s', __FILE__), $ext), extension_loaded($ext), true,
+                extension_loaded($ext) ? __('Loaded.', __FILE__) :
+                    __('Not loaded, but required.', __FILE__),
+                sprintf(__('Enable the %s extension in your PHP settings.', __FILE__), $ext));
+        }
+
+        // InnoDB: every pwna_* table is created with ENGINE=InnoDB.
+        $innoDb = null;
+        try {
+            $stmt = $this->wire('database')->query('SHOW ENGINES');
+            $innoDb = false;
+            foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+                $row = array_change_key_case($row, CASE_LOWER);
+                if(strtolower((string) ($row['engine'] ?? '')) === 'innodb' && in_array(strtoupper((string) ($row['support'] ?? '')), ['YES', 'DEFAULT'], true)) $innoDb = true;
+            }
+            $stmt->closeCursor();
+        } catch(\Throwable $e) {
+            $innoDb = null; // cannot tell (restricted DB user): do not block
+        }
+        $add('innodb', __('MySQL / MariaDB with InnoDB', __FILE__), $innoDb !== false, true,
+            $innoDb === true ? __('Available.', __FILE__) : ($innoDb === null ?
+                __('Could not be checked; assumed available.', __FILE__) :
+                __('The InnoDB storage engine is not available.', __FILE__)),
+            __('Ask your host to enable InnoDB.', __FILE__));
+
+        $lazyCron = (bool) $modules->isInstalled('LazyCron');
+        $add('lazycron', __('LazyCron (ProcessWire core module)', __FILE__), $lazyCron, true,
+            $lazyCron ? __('Installed.', __FILE__) :
+                __('Not installed. Daily aggregates, data clean-up, the bot filter and monthly reports do not run without it.', __FILE__),
+            __('It is installed automatically; if that fails, install "LazyCron" under Modules → Core.', __FILE__));
+
+        $cacheDir = (string) $config->paths->cache;
+        $cacheOk = $cacheDir !== '' && is_dir($cacheDir) && is_writable($cacheDir);
+        $add('cache', __('Writable cache folder', __FILE__), $cacheOk, false,
+            $cacheOk ? __('The folder site/assets/cache/ is writable.', __FILE__) :
+                __('The folder site/assets/cache/ is not writable: the tracking rate limit is off and device detection runs slower.', __FILE__),
+            __('Make site/assets/cache/ writable for PHP.', __FILE__));
+
+        $add('zip', __('PHP extension zip (optional)', __FILE__), class_exists('ZipArchive'), false,
+            class_exists('ZipArchive') ? __('Loaded.', __FILE__) :
+                __('Not loaded: the DOCX report export is unavailable. Everything else works.', __FILE__),
+            __('Enable the zip extension if you need DOCX exports.', __FILE__));
+
+        return $items;
+    }
+
+    /**
+     * True when every required item of getRequirementsReport() is met.
+     */
+    public function requirementsMet() {
+        foreach($this->getRequirementsReport() as $item) {
+            if($item['required'] && !$item['ok']) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Admin-side guard for a requirement that went missing after install —
+     * in practice LazyCron being uninstalled. It is put back automatically;
+     * the superuser is told either way. Runs for superusers only.
+     */
+    protected function checkRuntimeRequirements() {
+        $user = $this->wire('user');
+        if(!$user || !$user->isSuperuser()) return;
+        if($this->wire('config')->ajax) return;
+        if($this->wire('modules')->isInstalled('LazyCron')) return;
+        if($this->ensureLazyCronInstalled()) {
+            $this->message(__('NativeAnalytics: the core module LazyCron was not installed and has been installed again. NativeAnalytics needs it for aggregates, clean-up, the bot filter and monthly reports.', __FILE__));
+        } else {
+            $this->error(__('NativeAnalytics: the core module LazyCron is not installed, so daily aggregates, data clean-up, the bot filter and monthly reports are not running. Install "LazyCron" under Modules → Core.', __FILE__));
+        }
+    }
+
+    /**
+     * "System check" panel for the module settings.
+     *
+     * @return array ['markup' => string, 'problems' => int]
+     */
+    public function renderRequirementsPanel() {
+        $san = $this->wire('sanitizer');
+        $rows = '';
+        $problems = 0;
+        foreach($this->getRequirementsReport() as $item) {
+            if(!$item['ok']) $problems++;
+            $icon = $item['ok'] ? '✓' : ($item['required'] ? '✕' : '⚠');
+            $cls = $item['ok'] ? 'pwna-req-ok' : ($item['required'] ? 'pwna-req-fail' : 'pwna-req-warn');
+            $rows .= '<li class="' . $cls . '"><span class="pwna-req-icon" aria-hidden="true">' . $icon . '</span>'
+                . '<span><strong>' . $san->entities($item['label']) . '</strong> — ' . $san->entities($item['detail'])
+                . ($item['fix'] !== '' ? ' <em>' . $san->entities($item['fix']) . '</em>' : '') . '</span></li>';
+        }
+
+        // Scheduled tasks heartbeat. LazyCron only runs on normal page requests
+        // (tracking beacons do not trigger it), so with full-page caching and a
+        // rarely opened admin it can stay idle for days.
+        $lastRun = trim((string) $this->lastCronRunAt);
+        $lastTs = $lastRun !== '' ? strtotime($lastRun) : 0;
+        if($lastTs) {
+            $stale = $lastTs < time() - 26 * 3600;
+            if($stale) $problems++;
+            $rows .= '<li class="' . ($stale ? 'pwna-req-warn' : 'pwna-req-ok') . '"><span class="pwna-req-icon" aria-hidden="true">' . ($stale ? '⚠' : '✓') . '</span>'
+                . ('<span><strong>' . __('Scheduled tasks', __FILE__) . '</strong> — ') . sprintf(
+                    __('Last run: %s.', __FILE__), $san->entities($this->formatDisplayDateTime($lastRun)))
+                . ($stale ? (' <em>' . __('No run for more than a day. Scheduled tasks need page requests or recorded pageviews to start.', __FILE__) . '</em>') : '')
+                . '</span></li>';
+        } else {
+            $rows .= ('<li class="pwna-req-ok"><span class="pwna-req-icon" aria-hidden="true">•</span><span><strong>' . __('Scheduled tasks', __FILE__) . '</strong> — ') .
+                __('Not run yet (the first run happens within an hour of the next page view).', __FILE__) . '</span></li>';
+        }
+
+        $style = '<style>'
+            . '.pwna-req{list-style:none;margin:0;padding:0;}'
+            . '.pwna-req li{display:flex;gap:10px;align-items:baseline;padding:7px 0;line-height:1.45;'
+            . 'border-bottom:1px solid rgba(127,127,127,.18);border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);}'
+            . '.pwna-req li:last-child{border-bottom:0;}'
+            . '.pwna-req-icon{flex:0 0 1.2em;font-weight:700;text-align:center;color:var(--pw-main-color,#3eb998);}'
+            . '.pwna-req-warn .pwna-req-icon{color:#e8a33d;}'
+            . '.pwna-req-fail .pwna-req-icon{color:#d9534f;}'
+            . '.pwna-req em{font-style:normal;opacity:.75;}'
+            . '</style>';
+        return ['markup' => $style . '<ul class="pwna-req">' . $rows . '</ul>', 'problems' => $problems];
     }
 
     /**
@@ -363,6 +642,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
      */
     public function ___upgrade($fromVersion, $toVersion) {
         $this->ensureSchema(true);
+        $this->ensureLazyCronInstalled();
 
         // device-detector cache keys carry the library version, so files from an older
         // bundled copy are never read again. Drop them on module upgrade; regenerable.
@@ -377,9 +657,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     $cfg['trackingMode'] = 'both';
                     $modules->saveConfig($this, $cfg);
                     $this->message(
-                        'NativeAnalytics: kept legacy "Both (server + JS)" tracking mode. '
-                        . 'For dramatically less bot traffic, switch to "JavaScript first" '
-                        . 'in the module settings.'
+                        (__('NativeAnalytics: kept legacy "Both (server + JS)" tracking mode.', __FILE__) . ' ')
+                        . (__('For dramatically less bot traffic, switch to "JavaScript first"', __FILE__) . ' ')
+                        . __('in the module settings.', __FILE__)
                     );
                 }
             } catch(\Throwable $e) {
@@ -415,9 +695,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 $cfg['botFilterEnabled'] = 1;
                 $this->set('botFilterEnabled', 1);
                 $this->warning(
-                    'The behavioural bot filter has been switched back on. '
-                    . 'In earlier versions, saving the module settings switched it off by mistake. '
-                    . 'If you had disabled it on purpose, disable it again in Bot filtering settings.'
+                    (__('The behavioural bot filter has been switched back on.', __FILE__) . ' ')
+                    . (__('In earlier versions, saving the module settings switched it off by mistake.', __FILE__) . ' ')
+                    . __('If you had disabled it on purpose, disable it again in Bot filtering settings.', __FILE__)
                 );
                 $this->wire('log')->save('native-analytics', 'Upgrade 1.0.39: re-enabled botFilterEnabled (was reset by settings save bug).');
             }
@@ -428,6 +708,76 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         } catch(\Throwable $e) {
             $this->wire('log')->save('native-analytics', 'Settings repair on upgrade failed: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * One-time data repair for 1.0.40 (runs on the first admin request):
+     *  - sessions already flagged as bots by the behavioural filter are flagged
+     *    in the attribution table too (older versions did not propagate it);
+     *  - first-touch "Referral" rows whose referrer is this site itself
+     *    (internal navigation in a new tab) become "Direct".
+     */
+    protected function repairDataBefore1040() {
+        try {
+            $flagged = $this->propagateBotFlagToAttribution('');
+            $internal = $this->getInternalHosts();
+            $fixed = 0;
+            if($internal) {
+                $db = $this->wire('database');
+                $placeholders = implode(',', array_fill(0, count($internal), '?'));
+                $stmt = $db->prepare("UPDATE `" . self::ATTRIBUTION_TABLE . "` SET `channel` = 'Direct'
+                    WHERE `channel` = 'Referral' AND `referrer_host` IN ({$placeholders})");
+                $stmt->execute($internal);
+                $fixed = (int) $stmt->rowCount();
+            }
+            if($flagged || $fixed) {
+                $this->wire('log')->save('native-analytics', "Upgrade 1.0.40: flagged {$flagged} bot attribution row(s), reclassified {$fixed} internal referral(s) as Direct.");
+            }
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Data repair 1.0.40 failed: ' . $e->getMessage());
+        }
+        $this->saveConfigValue('dataRepairVersion', 1040);
+    }
+
+    /**
+     * One-time: build the daily totals and the source/technology aggregates
+     * for every day that still has its complete raw hits. Older days fall back
+     * to the per-page aggregates. Safe to repeat (rows are replaced).
+     * The marker is only stored when both parts succeeded, so a failure is
+     * retried on the next admin request.
+     */
+    protected function backfillDailyAggregateTables() {
+        $ok = true;
+        try {
+            $this->ensureSchema(true);
+            $db = $this->wire('database');
+            $cutoffDay = $this->getRawHitsCutoffDay();
+            $from = "FROM `" . self::HITS_TABLE . "` WHERE `created_date` > :cutoff AND `is_bot` = 0 AND `status_code` <> 404";
+            $upsert = "ON DUPLICATE KEY UPDATE `views` = VALUES(`views`), `uniques` = VALUES(`uniques`), `sessions` = VALUES(`sessions`)";
+            $cols = "(`day`,`template`,`views`,`uniques`,`sessions`)";
+            $counts = "COUNT(*), COUNT(DISTINCT `visitor_hash`), COUNT(DISTINCT `session_hash`)";
+            $stmt = $db->prepare("INSERT INTO `" . self::TOTALS_TABLE . "` {$cols}
+                SELECT `created_date`, '', {$counts} {$from} GROUP BY `created_date` {$upsert}");
+            $stmt->execute([':cutoff' => $cutoffDay]);
+            $stmt = $db->prepare("INSERT INTO `" . self::TOTALS_TABLE . "` {$cols}
+                SELECT `created_date`, `template`, {$counts} {$from} AND `template` <> '' GROUP BY `created_date`, `template` {$upsert}");
+            $stmt->execute([':cutoff' => $cutoffDay]);
+
+            $stmt = $db->prepare("SELECT DISTINCT `created_date` FROM `" . self::HITS_TABLE . "` WHERE `created_date` > :cutoff ORDER BY `created_date`");
+            $stmt->execute([':cutoff' => $cutoffDay]);
+            $days = 0;
+            foreach($stmt->fetchAll(\PDO::FETCH_COLUMN) ?: [] as $day) {
+                $day = (string) $day;
+                if(!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) continue;
+                $this->rebuildDimensionAggregate($day);
+                $days++;
+            }
+            $this->wire('log')->save('native-analytics', 'Daily totals and source/technology aggregates built for ' . $days . ' day(s).');
+        } catch(\Throwable $e) {
+            $ok = false;
+            $this->wire('log')->save('native-analytics', 'Daily aggregates backfill failed (will be retried): ' . $e->getMessage());
+        }
+        if($ok) $this->saveConfigValue('dataRepairVersion', 1044);
     }
 
     public function uninstall() {
@@ -442,15 +792,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             // into destructive removal in the module settings before uninstalling.
             if(!empty($this->deleteDataOnUninstall)) {
                 $db = $this->wire('database');
-                foreach([self::GOAL_DAILY_TABLE, self::GOALS_TABLE, self::EVENT_DAILY_TABLE, self::EVENTS_TABLE, self::ATTRIBUTION_TABLE, self::SESSIONS_TABLE, self::DAILY_TABLE, self::HITS_TABLE] as $table) {
+                foreach([self::GOAL_DAILY_TABLE, self::GOALS_TABLE, self::EVENT_DAILY_TABLE, self::EVENTS_TABLE, self::ATTRIBUTION_TABLE, self::SESSIONS_TABLE, self::DIMS_TABLE, self::TOTALS_TABLE, self::DAILY_TABLE, self::HITS_TABLE] as $table) {
                     $db->exec("DROP TABLE IF EXISTS `{$table}`");
                 }
+                try { $this->wire('cache')->delete(self::SETTINGS_BACKUP_CACHE); } catch(\Throwable $e) {}
                 $this->wire('log')->save('native-analytics', 'Module uninstalled and analytics tables removed by explicit configuration.');
             } else {
                 $this->wire('log')->save('native-analytics', 'Module uninstalled; analytics tables were preserved for a future reinstall.');
             }
             // Regenerable cache only — never user data.
             $this->clearDeviceDetectorCache();
+            $this->clearRateLimitFiles();
             $this->deletePermission('nativeanalytics-view');
             $this->deletePermission('nativeanalytics-manage');
             $this->cleanupDashboardAdminPage();
@@ -472,11 +824,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             if($modules->isInstallable('ProcessNativeAnalytics', true)) {
                 $modules->install('ProcessNativeAnalytics');
             } else {
-                $this->wire('session')->warning('NativeAnalytics Dashboard could not be installed automatically. Please install ProcessNativeAnalytics from Modules.');
+                $this->wire('session')->warning(__('NativeAnalytics Dashboard could not be installed automatically. Please install ProcessNativeAnalytics from Modules.', __FILE__));
             }
         } catch(\Throwable $e) {
             $this->wire('log')->save('native-analytics', 'Automatic dashboard install failed: ' . $e->getMessage());
-            $this->wire('session')->warning('NativeAnalytics Dashboard could not be installed automatically. Please install ProcessNativeAnalytics from Modules.');
+            $this->wire('session')->warning(__('NativeAnalytics Dashboard could not be installed automatically. Please install ProcessNativeAnalytics from Modules.', __FILE__));
         }
     }
 
@@ -502,7 +854,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $adminRoot = (int) $this->wire('config')->adminRootPageID;
             $candidates = [];
 
-            foreach(['native-analytics', 'analytics'] as $name) {
+            // Only this module's own page name is matched globally. A page named
+            // "analytics" is removed below only when it runs ProcessNativeAnalytics,
+            // so another module's (or the site's own) Analytics page is never deleted.
+            foreach(['native-analytics'] as $name) {
                 try {
                     $found = $pages->find('template=admin, include=all, name=' . $name . ', sort=-id');
                     foreach($found as $item) $candidates[$item->id] = $item;
@@ -538,6 +893,13 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             }
 
             foreach($candidates as $item) {
+                // Never touch an admin page that runs a different Process module.
+                try {
+                    $proc = $item->get('process');
+                    $procName = is_object($proc) ? (string) ($proc->className ?? get_class($proc)) : (string) $proc;
+                    if($procName !== '' && $procName !== '0' && !preg_match('/^\d+$/', $procName) && stripos($procName, 'ProcessNativeAnalytics') === false) continue;
+                } catch(\Throwable $e) {
+                }
                 try {
                     foreach($item->children('include=all, sort=-id') as $child) {
                         $child->delete(true);
@@ -582,7 +944,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // SHOW COLUMNS / SHOW INDEX checks until the module version changes. Install
         // and upgrade paths still call ensureSchema(true), so lifecycle migrations
         // always force a complete schema check.
-        $moduleVersion = (int) $this->wire('modules')->getModuleInfoProperty($this, 'version');
+        // The version comes from this file, not from ProcessWire's module info
+        // cache: after the files are replaced, that cache still holds the old
+        // version until Modules → Refresh has finished, and with it the new
+        // tables were not created before the first code that needed them ran.
+        $moduleVersion = self::VERSION_INT;
         if(!$force && $moduleVersion > 0 && (int) $this->schemaCheckedVersion === $moduleVersion) {
             $done = true;
             return;
@@ -782,6 +1148,35 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             KEY `created_date` (`created_date`),
             KEY `visitor_hash` (`visitor_hash`),
             KEY `bot_created` (`is_bot`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // Site-wide (template = '') and per-template daily totals. Unique
+        // visitors and sessions cannot be summed from the per-page aggregates
+        // (one visitor views several pages), so exact per-day totals are kept
+        // here. They let long ranges (e.g. 365 days) stay correct after the raw
+        // hits of those days were purged by the retention setting.
+        $db->exec("CREATE TABLE IF NOT EXISTS `" . self::TOTALS_TABLE . "` (
+            `day` DATE NOT NULL,
+            `template` VARCHAR(128) NOT NULL DEFAULT '',
+            `views` INT UNSIGNED NOT NULL DEFAULT 0,
+            `uniques` INT UNSIGNED NOT NULL DEFAULT 0,
+            `sessions` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`day`, `template`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // Site-wide daily counts per dimension value (referrer, search term,
+        // browser, device, OS, first-touch channel), so the Sources and System
+        // reports keep working for days whose raw hits were purged.
+        $db->exec("CREATE TABLE IF NOT EXISTS `" . self::DIMS_TABLE . "` (
+            `day` DATE NOT NULL,
+            `dim` VARCHAR(16) NOT NULL,
+            `value` VARCHAR(255) NOT NULL DEFAULT '',
+            `value_hash` CHAR(32) NOT NULL,
+            `views` INT UNSIGNED NOT NULL DEFAULT 0,
+            `uniques` INT UNSIGNED NOT NULL DEFAULT 0,
+            `sessions` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`day`, `dim`, `value_hash`),
+            KEY `dim_day` (`dim`, `day`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
         if(!$this->ensureLegacySchemaColumns()) $schemaOk = false;
@@ -1119,17 +1514,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'trackingEnabled';
-        $f->label = 'Enable tracking';
+        $f->label = __('Enable tracking', __FILE__);
         $f->checked = !empty($data['trackingEnabled']);
-        $f->description = 'Track page views, sessions, current visitors and the rest of the dashboard data. Leave this enabled for normal use.';
+        $f->description = __('Track page views, sessions, current visitors and the rest of the dashboard data. Leave this enabled for normal use.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'eventTrackingEnabled';
-        $f->label = 'Enable event tracking for forms, downloads, contact links and custom CTA events';
+        $f->label = __('Enable event tracking for forms, downloads, contact links and custom CTA events', __FILE__);
         $f->checked = !empty($data['eventTrackingEnabled']);
         $f->showIf = 'trackingEnabled=1';
-        $f->description = 'Track engagement events such as form submits, downloads, contact links, outbound links and custom CTA events. Requires global tracking to be enabled.';
+        $f->description = __('Track engagement events such as form submits, downloads, contact links, outbound links and custom CTA events. Requires global tracking to be enabled.', __FILE__);
         $wrapper->add($f);
 
         // Bot detection status notice
@@ -1161,9 +1556,28 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             }
         }
 
+        // System check: what the module needs from the server, and whether the
+        // scheduled tasks are running.
+        try {
+            $moduleForCheck = $wire->modules->get('NativeAnalytics');
+            if($moduleForCheck && method_exists($moduleForCheck, 'renderRequirementsPanel')) {
+                $panel = $moduleForCheck->renderRequirementsPanel();
+                $f = $wire->modules->get('InputfieldMarkup');
+                $f->name = 'systemCheck';
+                $f->label = $panel['problems'] ? sprintf(__('System check — %d item(s) need attention', __FILE__), (int) $panel['problems']) :
+                    __('System check — all requirements met', __FILE__);
+                $f->icon = $panel['problems'] ? 'exclamation-triangle' : 'check-circle';
+                $f->collapsed = $panel['problems'] ? Inputfield::collapsedNo : Inputfield::collapsedYes;
+                $f->value = $panel['markup'];
+                $wrapper->add($f);
+            }
+        } catch(\Throwable $e) {
+            // never break the settings page over a status panel
+        }
+
         $f = $wire->modules->get('InputfieldMarkup');
         $f->name = 'botDetectionStatus';
-        $f->label = 'Bot detection';
+        $f->label = __('Bot detection', __FILE__);
         // Theme-neutral styling: the box inherits the admin theme's text colour and uses
         // translucent tints of it, so it blends into AdminThemeUikit, Konkat and any dark
         // variant without per-theme overrides. Only the left accent bar and the status
@@ -1214,18 +1628,27 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $latestSafe = htmlspecialchars($latestVer, ENT_QUOTES, 'UTF-8');
             $currentSafe = htmlspecialchars($currentVer, ENT_QUOTES, 'UTF-8');
             $urlSafe = htmlspecialchars($latestUrl, ENT_QUOTES, 'UTF-8');
-            $updateNotice = '<br><br><strong><span class="pwna-bd-icon">↑</span> Update available:</strong> '
+            $updateNotice = ('<br><br><strong><span class="pwna-bd-icon">↑</span> ' . __('Update available:', __FILE__) . '</strong> ')
                 . "your installed version <code>{$currentSafe}</code> is older than the latest release <code>{$latestSafe}</code>. ";
             if($ddState === 'composer') {
-                $updateNotice .= 'Run <code class="pwna-bd-cmd">composer update matomo/device-detector</code> to upgrade.';
+                $updateNotice .= (__('Run', __FILE__) . ' <code class="pwna-bd-cmd">composer update matomo/device-detector</code> ' .
+                    __('to upgrade.', __FILE__));
             } elseif($ddState === 'bundled') {
-                $updateNotice .= '<a href="' . $urlSafe . '" target="_blank" rel="noopener">View release notes ↗</a>. '
-                    . '<details style="margin-top:8px;"><summary style="cursor:pointer;"><strong>How to update the bundled copy manually</strong></summary>'
+                $updateNotice .= '<a href="' . $urlSafe . ('" target="_blank" rel="noopener">' . __('View release notes ↗', __FILE__) . '</a>. ')
+                    . ('<details style="margin-top:8px;"><summary style="cursor:pointer;"><strong>' . __('How to update the bundled copy manually', __FILE__) . '</strong></summary>')
                     . '<ol style="margin:8px 0 0 18px;padding:0;line-height:1.6;">'
-                    . '<li>Download the latest source archive from <a href="' . $urlSafe . '" target="_blank" rel="noopener">' . $latestSafe . ' release page</a> (the <em>Source code (zip)</em> link).</li>'
-                    . '<li>Extract it on your computer. You will get a folder like <code>device-detector-' . $latestSafe . '/</code>.</li>'
-                    . '<li>Replace the contents of <code>/site/modules/NativeAnalytics/lib/matomo-device-detector/</code> with the contents of the extracted folder (keep the <code>lib/bootstrap.php</code> and <code>lib/spyc/</code> folder untouched).</li>'
-                    . '<li>Clear the ProcessWire module cache (<em>Modules → Refresh</em>) and reload this page.</li>'
+                    . ('<li>' . __('Download the latest source archive from', __FILE__) . ' <a href="') . $urlSafe . '" target="_blank" rel="noopener">' . $latestSafe . (' ' .
+                        __('release page', __FILE__) . '</a> ' .
+                        __('(the', __FILE__) . ' <em>' .
+                        __('Source code (zip)', __FILE__) . '</em> ' .
+                        __('link).', __FILE__) . '</li>')
+                    . ('<li>' . __('Extract it on your computer. You will get a folder like', __FILE__) . ' <code>device-detector-') . $latestSafe . '/</code>.</li>'
+                    . ('<li>' . __('Replace the contents of', __FILE__) . ' <code>/site/modules/NativeAnalytics/lib/matomo-device-detector/</code> ' .
+                        __('with the contents of the extracted folder (keep the', __FILE__) . ' <code>lib/bootstrap.php</code> and <code>lib/spyc/</code> ' .
+                        __('folder untouched).', __FILE__) . '</li>')
+                    . ('<li>' . __('Clear the ProcessWire module cache (', __FILE__) . '<em>' .
+                        __('Modules → Refresh', __FILE__) . '</em>' .
+                        __(') and reload this page.', __FILE__) . '</li>')
                     . '</ol></details>';
             }
         }
@@ -1240,132 +1663,135 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $versionTag = $currentVer !== '' ? " <code>{$currentSafe}</code>" : '';
 
         if($ddState === 'composer') {
-            $f->value = $styleBlock . '<p class="pwna-bd-box pwna-bd-ok"><strong><span class="pwna-bd-icon">✓</span> matomo/device-detector loaded via Composer' . $versionTag . '.</strong>'
+            $f->value = $styleBlock . ('<p class="pwna-bd-box pwna-bd-ok"><strong><span class="pwna-bd-icon">✓</span> ' . __('matomo/device-detector loaded via Composer', __FILE__)) . $versionTag . '.</strong>'
                 . $upToDateSuffix
-                . ' NativeAnalytics is using the site-wide installation.'
+                . (' ' . __('NativeAnalytics is using the site-wide installation.', __FILE__))
                 . $updateNotice
                 . '</p>';
         } elseif($ddState === 'bundled') {
-            $f->value = $styleBlock . '<p class="pwna-bd-box pwna-bd-info"><strong><span class="pwna-bd-icon">✓</span> matomo/device-detector loaded from the bundled copy' . $versionTag . '.</strong>'
+            $f->value = $styleBlock . ('<p class="pwna-bd-box pwna-bd-info"><strong><span class="pwna-bd-icon">✓</span> ' . __('matomo/device-detector loaded from the bundled copy', __FILE__)) . $versionTag . '.</strong>'
                 . $upToDateSuffix
-                . ' NativeAnalytics is using the version shipped with this module. For automatic updates between module releases, install the library site-wide:<br><code class="pwna-bd-cmd">composer require matomo/device-detector</code><br>The site-wide copy will take precedence over the bundled one automatically.'
+                . (' ' . __('NativeAnalytics is using the version shipped with this module. For automatic updates between module releases, install the library site-wide:', __FILE__) . '<br><code class="pwna-bd-cmd">composer require matomo/device-detector</code><br>' .
+                    __('The site-wide copy will take precedence over the bundled one automatically.', __FILE__))
                 . $updateNotice
                 . '</p>';
         } else {
-            $f->value = $styleBlock . '<p class="pwna-bd-box pwna-bd-warn"><strong><span class="pwna-bd-icon">⚠</span> matomo/device-detector not available.</strong> The bundled <code>lib/</code> folder may have been removed or corrupted. Reinstall the module, or install the library site-wide:<br><code class="pwna-bd-cmd">composer require matomo/device-detector</code></p>';
+            $f->value = $styleBlock . ('<p class="pwna-bd-box pwna-bd-warn"><strong><span class="pwna-bd-icon">⚠</span> ' . __('matomo/device-detector not available.', __FILE__) . '</strong> ' .
+                __('The bundled', __FILE__) . ' <code>lib/</code> ' .
+                __('folder may have been removed or corrupted. Reinstall the module, or install the library site-wide:', __FILE__) . '<br><code class="pwna-bd-cmd">composer require matomo/device-detector</code></p>');
         }
         $f->showIf = 'trackingEnabled=1';
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldSelect');
         $f->name = 'trackingMode';
-        $f->label = 'Tracking mode (bot resistance)';
+        $f->label = __('Tracking mode (bot resistance)', __FILE__);
         $f->addOptions([
-            'js_first' => 'JavaScript first — recommended (most bot-resistant)',
-            'both' => 'Both — server-side + JavaScript (legacy, more bot noise)',
-            'server_only' => 'Server-side only — no JavaScript tracker (maximum coverage, maximum bot noise)',
+            'js_first' => __('JavaScript first — recommended (most bot-resistant)', __FILE__),
+            'both' => __('Both — server-side + JavaScript (legacy, more bot noise)', __FILE__),
+            'server_only' => __('Server-side only — no JavaScript tracker (maximum coverage, maximum bot noise)', __FILE__),
         ]);
         $f->value = in_array((string) ($data['trackingMode'] ?? 'js_first'), ['js_first', 'both', 'server_only'], true) ? (string) $data['trackingMode'] : 'js_first';
         $f->showIf = 'trackingEnabled=1';
-        $f->description = "JS-first means the browser tracker is the source of truth — bots that don't execute JavaScript are filtered out automatically. This typically reduces bot traffic by 60–80%. Visitors with JavaScript disabled won't be counted. 'Both' is the legacy behaviour: every page render is logged server-side AND the JS tracker fires. 'Server only' counts every render (including bots) — useful only if you need to track non-JS visitors.";
+        $f->description = __("JS-first means the browser tracker is the source of truth — bots that don't execute JavaScript are filtered out automatically. This typically reduces bot traffic by 60–80%. Visitors with JavaScript disabled won't be counted. 'Both' is the legacy behaviour: every page render is logged server-side AND the JS tracker fires. 'Server only' counts every render (including bots) — useful only if you need to track non-JS visitors.", __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldSelect');
         $f->name = 'trackingStorageMode';
-        $f->label = 'Visitor/session storage mode';
+        $f->label = __('Visitor/session storage mode', __FILE__);
         $f->addOptions([
-            'cookie' => 'Cookie-based visitor/session IDs',
-            'cookieless' => 'Cookie-less / no browser storage IDs',
+            'cookie' => __('Cookie-based visitor/session IDs', __FILE__),
+            'cookieless' => __('Cookie-less / no browser storage IDs', __FILE__),
         ]);
         $f->value = in_array((string) ($data['trackingStorageMode'] ?? 'cookie'), ['cookie', 'cookieless'], true) ? (string) $data['trackingStorageMode'] : 'cookie';
         $f->showIf = 'trackingEnabled=1';
-        $f->description = 'Cookie-based mode is more accurate. Cookie-less mode does not set NativeAnalytics visitor/session cookies and does not use browser storage for IDs; unique/session numbers are approximate.';
+        $f->description = __('Cookie-based mode is more accurate. Cookie-less mode does not set NativeAnalytics visitor/session cookies and does not use browser storage for IDs; unique/session numbers are approximate.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'respectDnt';
-        $f->label = 'Respect Do Not Track / Global Privacy Control';
+        $f->label = __('Respect Do Not Track / Global Privacy Control', __FILE__);
         $f->checked = !empty($data['respectDnt']);
         $f->showIf = 'trackingEnabled=1';
-        $f->description = 'If a visitor sends a browser opt-out signal – Global Privacy Control (Sec-GPC) or the legacy Do Not Track header – analytics tracking is skipped.';
-        $f->notes = 'GPC is the current standard (Brave, Firefox, DuckDuckGo, privacy extensions) and is legally binding in several jurisdictions. Do Not Track has been removed from Firefox and is deprecated.';
+        $f->description = __('If a visitor sends a browser opt-out signal – Global Privacy Control (Sec-GPC) or the legacy Do Not Track header – analytics tracking is skipped.', __FILE__);
+        $f->notes = __('GPC is the current standard (Brave, Firefox, DuckDuckGo, privacy extensions) and is legally binding in several jurisdictions. Do Not Track has been removed from Firefox and is deprecated.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'requireConsent';
-        $f->label = 'Require consent cookie';
+        $f->label = __('Require consent cookie', __FILE__);
         $f->checked = !empty($data['requireConsent']);
         $f->showIf = 'trackingEnabled=1';
-        $f->description = 'Only track visitors after the selected consent cookie exists. Enable this if your site uses a cookie consent banner.';
+        $f->description = __('Only track visitors after the selected consent cookie exists. Enable this if your site uses a cookie consent banner.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'consentCookieName';
-        $f->label = 'Consent cookie name';
+        $f->label = __('Consent cookie name', __FILE__);
         $f->value = $data['consentCookieName'] ?? 'pwna_consent';
         $f->showIf = 'trackingEnabled=1, requireConsent=1';
-        $f->description = 'Cookie name that must be present before tracking starts when consent is required.';
+        $f->description = __('Cookie name that must be present before tracking starts when consent is required.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'privacyWireAutoConsent';
-        $f->label = 'Enable PrivacyWire localStorage consent helper';
+        $f->label = __('Enable PrivacyWire localStorage consent helper', __FILE__);
         $f->checked = !empty($data['privacyWireAutoConsent']);
         $f->showIf = 'trackingEnabled=1, requireConsent=1';
-        $f->description = 'Reads PrivacyWire consent from localStorage, sets/unsets the selected NativeAnalytics consent cookie, and tracks the current page once consent is granted.';
+        $f->description = __('Reads PrivacyWire consent from localStorage, sets/unsets the selected NativeAnalytics consent cookie, and tracks the current page once consent is granted.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'privacyWireStorageKey';
-        $f->label = 'PrivacyWire localStorage key';
+        $f->label = __('PrivacyWire localStorage key', __FILE__);
         $f->value = $data['privacyWireStorageKey'] ?? 'privacywire';
         $f->showIf = 'trackingEnabled=1, requireConsent=1, privacyWireAutoConsent=1';
-        $f->description = 'Default PrivacyWire key is usually privacywire.';
+        $f->description = __('Default PrivacyWire key is usually privacywire.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'privacyWireGroups';
-        $f->label = 'PrivacyWire groups that allow analytics';
+        $f->label = __('PrivacyWire groups that allow analytics', __FILE__);
         $f->value = $data['privacyWireGroups'] ?? 'statistics,marketing';
         $f->showIf = 'trackingEnabled=1, requireConsent=1, privacyWireAutoConsent=1';
-        $f->description = 'Comma-separated PrivacyWire cookieGroups that should enable NativeAnalytics, for example statistics or statistics,marketing.';
+        $f->description = __('Comma-separated PrivacyWire cookieGroups that should enable NativeAnalytics, for example statistics or statistics,marketing.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'privacyWireConsentCookieMaxAge';
-        $f->label = 'Consent cookie lifetime (seconds)';
+        $f->label = __('Consent cookie lifetime (seconds)', __FILE__);
         $f->value = (int) ($data['privacyWireConsentCookieMaxAge'] ?? 31536000);
         $f->min = 3600;
         $f->showIf = 'trackingEnabled=1, requireConsent=1, privacyWireAutoConsent=1';
-        $f->description = 'How long the NativeAnalytics consent cookie should stay valid after PrivacyWire consent is granted. Default is one year.';
+        $f->description = __('How long the NativeAnalytics consent cookie should stay valid after PrivacyWire consent is granted. Default is one year.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'rawRetentionDays';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Raw hits retention (days)';
+        $f->label = __('Raw hits retention (days)', __FILE__);
         $f->value = (int) ($data['rawRetentionDays'] ?? 90);
         $f->min = 7;
-        $f->notes = 'Minimum 7 days.';
-        $f->description = 'How long individual page-view rows are kept. Rows older than this are deleted automatically every day so the database stops growing. Aggregated daily stats are kept forever, so historical charts stay intact. Lower this (e.g. 30) if the database file is getting large.';
+        $f->notes = __('Minimum 7 days.', __FILE__);
+        $f->description = __('How long individual page-view rows are kept. Rows older than this are deleted automatically every day so the database stops growing. Aggregated daily stats are kept forever, so historical charts stay intact. Lower this (e.g. 30) if the database file is getting large.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'rawEventRetentionDays';
         $f->showIf = 'trackingEnabled=1, eventTrackingEnabled=1';
-        $f->label = 'Raw event retention (days)';
+        $f->label = __('Raw event retention (days)', __FILE__);
         $f->value = (int) ($data['rawEventRetentionDays'] ?? 180);
         $f->min = 7;
-        $f->notes = 'Minimum 7 days.';
-        $f->description = 'How long individual engagement-event rows are kept before automatic daily cleanup removes them. Event and goal daily aggregates remain available for long-term reporting.';
+        $f->notes = __('Minimum 7 days.', __FILE__);
+        $f->description = __('How long individual engagement-event rows are kept before automatic daily cleanup removes them. Event and goal daily aggregates remain available for long-term reporting.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'optimizeAfterPurge';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Reclaim disk space after cleanup';
+        $f->label = __('Reclaim disk space after cleanup', __FILE__);
         $f->checked = !empty($data['optimizeAfterPurge']);
-        $f->description = 'Recommended. After deleting old rows, rebuild the analytics tables (OPTIMIZE TABLE) so the freed space is returned to the filesystem. Without this, MySQL/InnoDB keeps the space reserved and the database file stays large even after old data is removed. Runs at most once a week during the daily cleanup.';
+        $f->description = __('Recommended. After deleting old rows, rebuild the analytics tables (OPTIMIZE TABLE) so the freed space is returned to the filesystem. Without this, MySQL/InnoDB keeps the space reserved and the database file stays large even after old data is removed. Runs at most once a week during the daily cleanup.', __FILE__);
         $wrapper->add($f);
 
         // Live storage status + manual maintenance buttons.
@@ -1384,7 +1810,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     . '</td><td style="text-align:right">' . number_format($t['rows'])
                     . '</td><td style="text-align:right">' . self::formatBytes($t['bytes']) . '</td></tr>';
             }
-            $rowsHtml .= '<tr style="font-weight:bold;border-top:1px solid rgba(128,128,128,.4)"><td>Total</td><td></td>'
+            $rowsHtml .= ('<tr style="font-weight:bold;border-top:1px solid rgba(128,128,128,.4)"><td>' . __('Total', __FILE__) . '</td><td></td>')
                 . '<td style="text-align:right">' . self::formatBytes($stats['totalBytes']) . '</td></tr>';
 
             $lastPurge = trim((string) ($data['lastPurgeAt'] ?? '')) ?: 'never';
@@ -1393,18 +1819,20 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $f = $wire->modules->get('InputfieldMarkup');
             $f->name = 'retentionStatus';
             $f->showIf = 'trackingEnabled=1';
-            $f->label = 'Storage status & manual maintenance';
+            $f->label = __('Storage status & manual maintenance', __FILE__);
             $f->value =
                 '<table class="pwna-storage-table" style="width:auto;min-width:340px;border-collapse:collapse;margin-bottom:.5em">'
-                . '<thead><tr><th style="text-align:left">Table</th><th style="text-align:right">Rows</th><th style="text-align:right">Size</th></tr></thead>'
+                . ('<thead><tr><th style="text-align:left">' . __('Table', __FILE__) . '</th><th style="text-align:right">' .
+                    __('Rows', __FILE__) . '</th><th style="text-align:right">' .
+                    __('Size', __FILE__) . '</th></tr></thead>')
                 . '<tbody>' . $rowsHtml . '</tbody></table>'
-                . '<p class="description">Automatic cleanup runs daily via LazyCron. Last cleanup: <strong>' . $wire->sanitizer->entities($lastPurge)
-                . '</strong> &middot; Last disk reclaim: <strong>' . $wire->sanitizer->entities($lastOptimize) . '</strong>.</p>'
+                . ('<p class="description">' . __('Automatic cleanup runs daily via LazyCron. Last cleanup:', __FILE__) . ' <strong>') . $wire->sanitizer->entities($lastPurge)
+                . ('</strong> ' . __('&middot; Last disk reclaim:', __FILE__) . ' <strong>') . $wire->sanitizer->entities($lastOptimize) . '</strong>.</p>'
                 . '<p class="pwna-maintenance-buttons">'
-                . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($purgeUrl) . '"><i class="fa fa-trash-o"></i> Purge old data now</a> '
-                . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($optimizeUrl) . '"><i class="fa fa-compress"></i> Reclaim disk space now</a>'
+                . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($purgeUrl) . ('"><i class="fa fa-trash-o"></i> ' . __('Purge old data now', __FILE__) . '</a> ')
+                . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($optimizeUrl) . ('"><i class="fa fa-compress"></i> ' . __('Reclaim disk space now', __FILE__) . '</a>')
                 . '</p>'
-                . '<p class="description">Save any changed retention values first. "Purge old data now" applies the retention limits above immediately; "Reclaim disk space now" rebuilds the tables so freed space returns to the filesystem.</p>';
+                . ('<p class="description">' . __('Save any changed retention values first. "Purge old data now" applies the retention limits above immediately; "Reclaim disk space now" rebuilds the tables so freed space returns to the filesystem.', __FILE__) . '</p>');
             $wrapper->add($f);
         }
 
@@ -1414,20 +1842,24 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $diag = $module->getTrackingDiagnostics();
             $health = $diag['health'];
             $testUrl = $baseConfigUrl . '&pwna_maintenance_action=tracking_test&' . rawurlencode($tokenName) . '=' . rawurlencode($tokenValue);
-            $state = !empty($diag['ok']) ? 'OK' : 'Needs attention';
+            $state = !empty($diag['ok']) ? 'OK' : __('Needs attention', __FILE__);
             $details = '<ul style="margin:.4em 0 1em 1.2em">';
-            $details .= '<li><strong>Tracking:</strong> ' . (!empty($data['trackingEnabled']) ? 'Enabled' : 'Disabled') . '</li>';
-            $details .= '<li><strong>Mode:</strong> ' . $wire->sanitizer->entities((string) $diag['mode']) . '</li>';
-            $details .= '<li><strong>Storage:</strong> ' . $wire->sanitizer->entities((string) $diag['storage']) . '</li>';
-            $details .= '<li><strong>Tracker asset:</strong> ' . (!empty($diag['tracker_asset']) ? 'Available' : 'Missing') . '</li>';
-            $details .= '<li><strong>Raw hits:</strong> ' . number_format((int) ($health['hits_count'] ?? 0)) . '</li>';
-            $details .= '<li><strong>Last hit:</strong> ' . $wire->sanitizer->entities(trim((string) ($health['last_hit_at'] ?? '')) ?: 'never') . '</li></ul>';
-            foreach($diag['issues'] as $message) $details .= '<p class="uk-alert-danger pwna-diagnostic-message"><strong>Problem:</strong> ' . $wire->sanitizer->entities($message) . '</p>';
+            $details .= ('<li><strong>' . __('Tracking:', __FILE__) . '</strong> ') . (!empty($data['trackingEnabled']) ?
+                __('Enabled', __FILE__) :
+                __('Disabled', __FILE__)) . '</li>';
+            $details .= ('<li><strong>' . __('Mode:', __FILE__) . '</strong> ') . $wire->sanitizer->entities((string) $diag['mode']) . '</li>';
+            $details .= ('<li><strong>' . __('Storage:', __FILE__) . '</strong> ') . $wire->sanitizer->entities((string) $diag['storage']) . '</li>';
+            $details .= ('<li><strong>' . __('Tracker asset:', __FILE__) . '</strong> ') . (!empty($diag['tracker_asset']) ?
+                __('Available', __FILE__) :
+                __('Missing', __FILE__)) . '</li>';
+            $details .= ('<li><strong>' . __('Raw hits:', __FILE__) . '</strong> ') . number_format((int) ($health['hits_count'] ?? 0)) . '</li>';
+            $details .= ('<li><strong>' . __('Last hit:', __FILE__) . '</strong> ') . $wire->sanitizer->entities(trim((string) ($health['last_hit_at'] ?? '')) ?: 'never') . '</li></ul>';
+            foreach($diag['issues'] as $message) $details .= ('<p class="uk-alert-danger pwna-diagnostic-message"><strong>' . __('Problem:', __FILE__) . '</strong> ') . $wire->sanitizer->entities($message) . '</p>';
             foreach($diag['warnings'] as $message) $details .= '<p class="description">' . $wire->sanitizer->entities($message) . '</p>';
             $f = $wire->modules->get('InputfieldMarkup');
             $f->name = 'trackingHealth';
             $f->showIf = 'trackingEnabled=1';
-            $f->label = 'Tracking health & diagnostics';
+            $f->label = __('Tracking health & diagnostics', __FILE__);
             // Consume a one-time diagnostic result before rendering this visible
             // Inputfield. Previously the dialog lived in a collapsedHidden
             // InputfieldMarkup; some admin themes correctly omit collapsedHidden
@@ -1439,9 +1871,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 $wire->session->removeFor('NativeAnalytics', 'trackingDiagnosticResult');
                 $diagResultHtml = self::renderTrackingDiagnosticResultModal($diagResult);
             }
-            $f->value = '<p><strong>Status: ' . $wire->sanitizer->entities($state) . '</strong></p>' . $details
-                . '<p><a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($testUrl) . '"><i class="fa fa-stethoscope"></i> Run tracking test</a></p>'
-                . '<p class="description">The test verifies that the analytics schema can be read and that the raw hits table accepts writes. It uses a transaction and rolls the test row back, so statistics are not changed.</p>'
+            $f->value = ('<p><strong>' . __('Status:', __FILE__) . ' ') . $wire->sanitizer->entities($state) . '</strong></p>' . $details
+                . '<p><a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($testUrl) . ('"><i class="fa fa-stethoscope"></i> ' . __('Run tracking test', __FILE__) . '</a></p>')
+                . ('<p class="description">' . __('The test verifies that the analytics schema can be read and that the raw hits table accepts writes. It uses a transaction and rolls the test row back, so statistics are not changed.', __FILE__) . '</p>')
                 . $diagResultHtml;
             $wrapper->add($f);
         }
@@ -1449,9 +1881,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // Destructive uninstall is deliberately opt-in.
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'deleteDataOnUninstall';
-        $f->label = 'Delete collected analytics data when uninstalling';
+        $f->label = __('Delete collected analytics data when uninstalling', __FILE__);
         $f->checked = !empty($data['deleteDataOnUninstall']);
-        $f->description = 'Dangerous. Leave disabled to preserve analytics tables if the module is accidentally uninstalled or you plan to reinstall it. Enable only when you intentionally want all NativeAnalytics database data removed during uninstall.';
+        $f->description = __('Dangerous. Leave disabled to preserve analytics tables if the module is accidentally uninstalled or you plan to reinstall it. Enable only when you intentionally want all NativeAnalytics database data removed during uninstall.', __FILE__);
         $wrapper->add($f);
 
         // Internal runtime marker. Keep it in the configuration form as a hidden
@@ -1487,78 +1919,78 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'highTrafficMode';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'High traffic mode helpers';
+        $f->label = __('High traffic mode helpers', __FILE__);
         $f->checked = !empty($data['highTrafficMode']);
-        $f->description = 'Adds retention and aggregate-first maintenance helpers for larger sites. Keep raw hits/events for a limited period and keep daily aggregates for long-term reporting.';
+        $f->description = __('Adds retention and aggregate-first maintenance helpers for larger sites. Keep raw hits/events for a limited period and keep daily aggregates for long-term reporting.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'realtimeWindowMinutes';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Current visitors window (minutes)';
+        $f->label = __('Current visitors window (minutes)', __FILE__);
         $f->value = (int) ($data['realtimeWindowMinutes'] ?? 5);
         $f->min = 1;
         $f->max = 60;
-        $f->description = 'How many recent minutes should count as an active current visitor in the dashboard.';
+        $f->description = __('How many recent minutes should count as an active current visitor in the dashboard.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'realtimeRefreshSeconds';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Dashboard auto-refresh (seconds)';
+        $f->label = __('Dashboard auto-refresh (seconds)', __FILE__);
         $f->value = (int) ($data['realtimeRefreshSeconds'] ?? 10);
         $f->min = 0;
         $f->max = 300;
-        $f->notes = 'Set to 0 to disable auto-refresh. Minimum 5 seconds when enabled.';
-        $f->description = 'How often the open dashboard refreshes live figures (cards, chart, current visitors). Polling automatically pauses while the browser tab is hidden and resumes when you return, to avoid needless server load.';
+        $f->notes = __('Set to 0 to disable auto-refresh. Minimum 5 seconds when enabled.', __FILE__);
+        $f->description = __('How often the open dashboard refreshes live figures (cards, chart, current visitors). Polling automatically pauses while the browser tab is hidden and resumes when you return, to avoid needless server load.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'ignoreQueryString';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Ignore query strings in stored paths';
+        $f->label = __('Ignore query strings in stored paths', __FILE__);
         $f->checked = !empty($data['ignoreQueryString']);
-        $f->description = 'Recommended. Store canonical page paths without URL query strings such as ?utm= or ?it= so page stats stay grouped correctly.';
+        $f->description = __('Recommended. Store canonical page paths without URL query strings such as ?utm= or ?it= so page stats stay grouped correctly.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldAsmSelect');
         $f->name = 'excludeRoles';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Exclude logged-in roles from tracking';
+        $f->label = __('Exclude logged-in roles from tracking', __FILE__);
         foreach($wire->roles as $role) {
             $f->addOption($role->name, $role->title ?: $role->name);
         }
         $f->value = $data['excludeRoles'] ?? ['superuser'];
-        $f->description = 'Logged-in users with these roles will be ignored by analytics tracking.';
+        $f->description = __('Logged-in users with these roles will be ignored by analytics tracking.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldTextarea');
         $f->name = 'excludePaths';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Excluded path prefixes';
+        $f->label = __('Excluded path prefixes', __FILE__);
         $f->rows = 5;
         $f->value = $data['excludePaths'] ?? "/processwire/\n/admin/\n/404/";
-        $f->description = 'One path prefix per line. Requests that start with any of these prefixes will not be tracked.';
+        $f->description = __('One path prefix per line. Requests that start with any of these prefixes will not be tracked.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldTextarea');
         $f->name = 'suspiciousPathPatterns';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Additional suspicious path patterns (optional)';
+        $f->label = __('Additional suspicious path patterns (optional)', __FILE__);
         $f->rows = 5;
         $f->value = $data['suspiciousPathPatterns'] ?? '';
-        $f->description = 'Optional. The module already auto-detects most bot probes — login/admin scans in 15+ languages, WordPress/Joomla/Drupal/Magento exploit paths, config leaks (.env, .git, wp-config), shell uploads, path traversal, and rate-limited IP scanners (2+ different 404 paths or 5+ total 404s in 5 min from same IP). Use this field only to add your own custom patterns specific to your site. One pattern per line; substring match, case-insensitive.';
-        $f->notes = 'Built-in auto-detection runs regardless of this field. Leave empty unless you have unique paths to filter.';
+        $f->description = __('Optional. The module already auto-detects most bot probes — login/admin scans in 15+ languages, WordPress/Joomla/Drupal/Magento exploit paths, config leaks (.env, .git, wp-config), shell uploads, path traversal, and rate-limited IP scanners (2+ different 404 paths or 5+ total 404s in 5 min from same IP). Use this field only to add your own custom patterns specific to your site. One pattern per line; substring match, case-insensitive.', __FILE__);
+        $f->notes = __('Built-in auto-detection runs regardless of this field. Leave empty unless you have unique paths to filter.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldTextarea');
         $f->name = 'ipBlocklist';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Blocked IP addresses';
+        $f->label = __('Blocked IP addresses', __FILE__);
         $f->rows = 5;
         $f->value = $data['ipBlocklist'] ?? '';
-        $f->description = 'One IP address per line (or IP prefix like 192.168.). Requests from these IPs will NOT be tracked at all. Useful for blocking persistent scrapers and bots that bypass other filters. Add IPs manually here, or use the "Block this IP" button on the Current visitors panel.';
-        $f->notes = 'Examples: 1.2.3.4 (exact match), 1.2.3. (CIDR-like prefix matching), 2001:db8: (IPv6 prefix).';
+        $f->description = __('One IP address per line (or IP prefix like 192.168.). Requests from these IPs will NOT be tracked at all. Useful for blocking persistent scrapers and bots that bypass other filters. Add IPs manually here, or use the "Block this IP" button on the Current visitors panel.', __FILE__);
+        $f->notes = __('Examples: 1.2.3.4 (exact match), 1.2.3. (CIDR-like prefix matching), 2001:db8: (IPv6 prefix).', __FILE__);
         $wrapper->add($f);
 
         // Visitor IP source (security: forwarding headers are spoofable)
@@ -1571,143 +2003,144 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f = $wire->modules->get('InputfieldSelect');
         $f->name = 'clientIpSource';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Visitor IP source';
+        $f->label = __('Visitor IP source', __FILE__);
         $f->icon = 'map-marker';
         $f->addOptions([
-            'auto' => 'Automatic (recommended)',
-            'remote_addr' => 'Direct connection only',
-            'legacy' => 'Legacy — spoofable, not recommended',
+            'auto' => __('Automatic (recommended)', __FILE__),
+            'remote_addr' => __('Direct connection only', __FILE__),
+            'legacy' => __('Legacy — spoofable, not recommended', __FILE__),
         ]);
         $f->value = in_array((string) $data['clientIpSource'], ['auto', 'remote_addr', 'legacy'], true) ? (string) $data['clientIpSource'] : 'auto';
         $f->required = true;
-        $f->description = 'The visitor IP is used for the IP blocklist, the "single IP" bot rule and cookie-less visitor counting. Headers such as X-Forwarded-For can be faked by any client. **Automatic** accepts them only from Cloudflare (detected automatically) and from private/local or listed proxies. **Direct connection only** never uses them. **Legacy** trusts them from anyone (the behaviour before 1.0.37).';
-        $diagNote = 'Detected for your current request: visitor IP ' . ($ipDiag['resolved'] !== '' ? $ipDiag['resolved'] : 'unknown')
-            . ', direct peer (REMOTE_ADDR) ' . ($ipDiag['remote_addr'] !== '' ? $ipDiag['remote_addr'] : 'unknown') . '.';
+        $f->description = __('The visitor IP is used for the IP blocklist, the "single IP" bot rule and cookie-less visitor counting. Headers such as X-Forwarded-For can be faked by any client. **Automatic** accepts them only from Cloudflare (detected automatically) and from private/local or listed proxies. **Direct connection only** never uses them. **Legacy** trusts them from anyone (the behaviour before 1.0.37).', __FILE__);
+        $diagNote = sprintf('Detected for your current request: visitor IP %1$s, direct peer (REMOTE_ADDR) %2$s.', ($ipDiag['resolved'] !== '' ? $ipDiag['resolved'] : '?'), ($ipDiag['remote_addr'] !== '' ? $ipDiag['remote_addr'] : '?'));
         $f->notes = $diagNote;
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldTextarea');
         $f->name = 'trustedProxies';
         $f->showIf = 'trackingEnabled=1,clientIpSource=auto';
-        $f->label = 'Trusted proxies';
+        $f->label = __('Trusted proxies', __FILE__);
         $f->rows = 3;
         $f->value = (string) ($data['trustedProxies'] ?? '');
-        $f->description = 'Public IP addresses or CIDR ranges of your own load balancer or reverse proxy, one per line. Private/local addresses and Cloudflare are trusted automatically.';
-        $f->notes = 'Examples: 203.0.113.10, 198.51.100.0/24, 2001:db8::/32';
+        $f->description = __('Public IP addresses or CIDR ranges of your own load balancer or reverse proxy, one per line. Private/local addresses and Cloudflare are trusted automatically.', __FILE__);
+        $f->notes = __('Examples: 203.0.113.10, 198.51.100.0/24, 2001:db8::/32', __FILE__);
         if(!empty($ipDiag['untrusted_forwarder'])) {
             $f->notes .= "\n⚠ Your server receives forwarding headers from " . $ipDiag['remote_addr']
-                . ', which is not trusted. If this is your hosting load balancer, add it here — otherwise all visitors are recorded with that one IP.';
+                . __(', which is not trusted. If this is your hosting load balancer, add it here — otherwise all visitors are recorded with that one IP.', __FILE__);
         }
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'trackRateLimitPerMinute';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Tracking endpoint: max requests per IP per minute';
+        $f->label = __('Tracking endpoint: max requests per IP per minute', __FILE__);
         $f->min = 0;
         $f->value = isset($data['trackRateLimitPerMinute']) ? (int) $data['trackRateLimitPerMinute'] : 240;
-        $f->description = 'Requests to the tracking endpoint (page views, events, time on page) above this number from one IP within a minute are refused with HTTP 429 and not stored. Protects the database from scripted floods. 0 disables the limit.';
-        $f->notes = 'A normal visitor sends only a few requests per page. Raise it if many visitors share one IP (schools, offices behind NAT).';
+        $f->description = __('Requests to the tracking endpoint (page views, events, time on page) above this number from one IP within a minute are refused with HTTP 429 and not stored. Protects the database from scripted floods. 0 disables the limit.', __FILE__);
+        $f->notes = __('A normal visitor sends only a few requests per page. Raise it if many visitors share one IP (schools, offices behind NAT).', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'searchQueryVars';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Internal search query parameters';
+        $f->label = __('Internal search query parameters', __FILE__);
         $f->value = $data['searchQueryVars'] ?? 'q,s,search';
-        $f->description = 'Comma-separated query parameter names that should be treated as internal site search terms.';
+        $f->description = __('Comma-separated query parameter names that should be treated as internal site search terms.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldSelect');
         $f->name = 'dashboardDefaultRange';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Default dashboard range';
-        $f->addOptions(['7d' => 'Last 7 days', '30d' => 'Last 30 days', '90d' => 'Last 90 days']);
+        $f->label = __('Default dashboard range', __FILE__);
+        $f->addOptions(['7d' => __('Last 7 days', __FILE__), '30d' =>
+            __('Last 30 days', __FILE__), '90d' =>
+            __('Last 90 days', __FILE__)]);
         $f->value = $data['dashboardDefaultRange'] ?? '30d';
-        $f->description = 'Default date range shown when opening the analytics dashboard.';
+        $f->description = __('Default date range shown when opening the analytics dashboard.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'showPageEditAnalytics';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Show page analytics summary in Page Edit';
+        $f->label = __('Show page analytics summary in Page Edit', __FILE__);
         $f->checked = !empty($data['showPageEditAnalytics']);
-        $f->description = 'Show a compact NativeAnalytics summary at the bottom of each page edit screen. Disable this if you prefer a cleaner Page Edit form.';
-        $f->notes = 'Visible only to users whose role has the nativeanalytics-view permission (superusers always see it). To limit it to certain roles, add that permission only to those roles in Access > Roles.';
+        $f->description = __('Show a compact NativeAnalytics summary at the bottom of each page edit screen. Disable this if you prefer a cleaner Page Edit form.', __FILE__);
+        $f->notes = __('Visible only to users whose role has the nativeanalytics-view permission (superusers always see it). To limit it to certain roles, add that permission only to those roles in Access > Roles.', __FILE__);
         $wrapper->add($f);
 
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'monthlyReportsEnabled';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Enable monthly email reports';
+        $f->label = __('Enable monthly email reports', __FILE__);
         $f->checked = !empty($data['monthlyReportsEnabled']);
-        $f->description = 'Send a short NativeAnalytics summary by email once per month. The report covers the previous calendar month.';
+        $f->description = __('Send a short NativeAnalytics summary by email once per month. The report covers the previous calendar month.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldTextarea');
         $f->name = 'monthlyReportRecipients';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Monthly report recipients';
+        $f->label = __('Monthly report recipients', __FILE__);
         $f->rows = 3;
         $f->value = $data['monthlyReportRecipients'] ?? '';
-        $f->description = 'One or more email addresses, separated by commas or new lines.';
+        $f->description = __('One or more email addresses, separated by commas or new lines.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'monthlyReportSendDay';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Send report on day of month';
+        $f->label = __('Send report on day of month', __FILE__);
         $f->value = max(1, min(28, (int) ($data['monthlyReportSendDay'] ?? 1)));
         $f->min = 1;
         $f->max = 28;
-        $f->description = 'Recommended: 1. The report is sent once per month for the previous calendar month. Values are limited to 1–28 so the setting works in every month.';
+        $f->description = __('Recommended: 1. The report is sent once per month for the previous calendar month. Values are limited to 1–28 so the setting works in every month.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'monthlyReportFromEmail';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Report sender email (optional)';
+        $f->label = __('Report sender email (optional)', __FILE__);
         $f->value = $data['monthlyReportFromEmail'] ?? '';
-        $f->description = 'Leave empty to use the site/default WireMail sender. Some SMTP providers require a verified sender address.';
+        $f->description = __('Leave empty to use the site/default WireMail sender. Some SMTP providers require a verified sender address.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'monthlyReportAttachPdf';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Attach PDF report to monthly email';
+        $f->label = __('Attach PDF report to monthly email', __FILE__);
         $f->checked = !empty($data['monthlyReportAttachPdf']);
-        $f->description = 'Adds a clean PDF version of the same report as an email attachment. Enabled by default.';
+        $f->description = __('Adds a clean PDF version of the same report as an email attachment. Enabled by default.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'monthlyReportIncludeTopPages';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Include top pages in monthly report';
+        $f->label = __('Include top pages in monthly report', __FILE__);
         $f->checked = !empty($data['monthlyReportIncludeTopPages']);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'monthlyReportIncludeReferrers';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Include top referrers in monthly report';
+        $f->label = __('Include top referrers in monthly report', __FILE__);
         $f->checked = !empty($data['monthlyReportIncludeReferrers']);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'monthlyReportIncludeChannels';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Include acquisition channels in monthly report';
+        $f->label = __('Include acquisition channels in monthly report', __FILE__);
         $f->checked = !empty($data['monthlyReportIncludeChannels']);
-        $f->description = 'Adds a first-touch channel breakdown (Direct, Organic Search, Social, Referral, Paid, Email, Campaign) by sessions.';
+        $f->description = __('Adds a first-touch channel breakdown (Direct, Organic Search, Social, Referral, Paid, Email, Campaign) by sessions.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'monthlyReportIncludeEvents';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Include engagement events in monthly report';
+        $f->label = __('Include engagement events in monthly report', __FILE__);
         $f->checked = !empty($data['monthlyReportIncludeEvents']);
-        $f->description = 'Includes total engagement events and the top tracked events for the month.';
+        $f->description = __('Includes total engagement events and the top tracked events for the month.', __FILE__);
         $wrapper->add($f);
 
         $tokenName = $wire->session->CSRF->getTokenName();
@@ -1718,22 +2151,22 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f = $wire->modules->get('InputfieldMarkup');
         $f->name = 'monthlyReportTestTool';
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-        $f->label = 'Monthly report tools';
+        $f->label = __('Monthly report tools', __FILE__);
         $f->value = '<p class="pwna-report-tool-buttons">'
-            . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($previewUrl) . '"><i class="fa fa-eye"></i> Report preview</a> '
-            . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($testUrl) . '"><i class="fa fa-envelope-o"></i> Send test report now</a>'
+            . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($previewUrl) . ('"><i class="fa fa-eye"></i> ' . __('Report preview', __FILE__) . '</a> ')
+            . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($testUrl) . ('"><i class="fa fa-envelope-o"></i> ' . __('Send test report now', __FILE__) . '</a>')
             . '</p>'
-            . '<p class="description">Preview the monthly report in the admin or send it immediately to the configured recipients. The scheduled report uses the previous calendar month; test/preview automatically falls back to current month-to-date when the previous month has no data yet. Save settings first if you changed recipients or report options. Test sends do not update the last sent month marker.</p>';
+            . ('<p class="description">' . __('Preview the monthly report in the admin or send it immediately to the configured recipients. The scheduled report uses the previous calendar month; test/preview automatically falls back to current month-to-date when the previous month has no data yet. Save settings first if you changed recipients or report options. Test sends do not update the last sent month marker.', __FILE__) . '</p>');
         $wrapper->add($f);
 
         if((int) $wire->input->get('pwna_monthly_report_preview') === 1) {
             $f = $wire->modules->get('InputfieldMarkup');
             $f->name = 'monthlyReportPreview';
             $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
-            $f->label = 'Monthly report preview';
+            $f->label = __('Monthly report preview', __FILE__);
             $module = $wire->modules->get('NativeAnalytics');
-            $previewHtml = ($module instanceof self) ? $module->renderMonthlyReportAdminPreview(false) : '<p class="description">Preview is not available until the module is loaded.</p>';
-            $f->value = '<p class="description">Preview only. No email is sent from this view.</p>' . $previewHtml;
+            $previewHtml = ($module instanceof self) ? $module->renderMonthlyReportAdminPreview(false) : ('<p class="description">' . __('Preview is not available until the module is loaded.', __FILE__) . '</p>');
+            $f->value = ('<p class="description">' . __('Preview only. No email is sent from this view.', __FILE__) . '</p>') . $previewHtml;
             $wrapper->add($f);
         }
 
@@ -1742,17 +2175,25 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f->value = $data['monthlyReportLastSentPeriod'] ?? '';
         $wrapper->add($f);
 
+        $f = $wire->modules->get('InputfieldCheckbox');
+        $f->name = 'autoInstallTranslations';
+        $f->label = __('Install bundled translations automatically', __FILE__);
+        $f->checked = !empty($data['autoInstallTranslations']);
+        $f->description = __('NativeAnalytics ships with translations of its admin screens. When a language of this site matches one of them (by its name or title), the translation is installed into that language. Phrases you have translated yourself are never overwritten.', __FILE__);
+        $f->notes = sprintf(__('Bundled: %s. You can also install or re-install them by hand under Module information → Languages → install translations.', __FILE__), 'Slovenščina (sl), Deutsch (de), Hrvatski (hr), Español (es), Français (fr), Italiano (it)');
+        $wrapper->add($f);
+
         $f = $wire->modules->get('InputfieldSelect');
         $f->name = 'displayDateFormat';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Display date format';
-        $f->description = 'Choose how dates should be shown in the analytics dashboard.';
+        $f->label = __('Display date format', __FILE__);
+        $f->description = __('Choose how dates should be shown in the analytics dashboard.', __FILE__);
         $f->addOptions([
-            'site_default' => 'Site default',
-            'l, j F Y' => 'Tuesday, 14 April 2026 [l, j F Y]',
-            'j F Y' => '14 April 2026 [j F Y]',
-            'd-M-Y' => '14-Apr-2026 [d-M-Y]',
-            'dMy' => '14Apr26 [dMy]',
+            'site_default' => __('Site default', __FILE__),
+            'l, j F Y' => __('Tuesday, 14 April 2026 [l, j F Y]', __FILE__),
+            'j F Y' => __('14 April 2026 [j F Y]', __FILE__),
+            'd-M-Y' => __('14-Apr-2026 [d-M-Y]', __FILE__),
+            'dMy' => __('14Apr26 [dMy]', __FILE__),
             'd/m/Y' => '14/04/2026 [d/m/Y]',
             'd.m.Y' => '14.04.2026 [d.m.Y]',
             'd/m/y' => '14/04/26 [d/m/y]',
@@ -1765,13 +2206,13 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'Y/m/d' => '2026/04/14 [Y/m/d]',
             'Y.n.j' => '2026.4.14 [Y.n.j]',
             'Y/n/j' => '2026/4/14 [Y/n/j]',
-            'Y F j' => '2026 April 14 [Y F j]',
-            'Y-M-j, l' => '2026-Apr-14, Tuesday [Y-M-j, l]',
-            'Y-M-j' => '2026-Apr-14 [Y-M-j]',
-            'YMj' => '2026Apr14 [YMj]',
-            'l, F j, Y' => 'Tuesday, April 14, 2026 [l, F j, Y]',
-            'F j, Y' => 'April 14, 2026 [F j, Y]',
-            'M j, Y' => 'Apr 14, 2026 [M j, Y]',
+            'Y F j' => __('2026 April 14 [Y F j]', __FILE__),
+            'Y-M-j, l' => __('2026-Apr-14, Tuesday [Y-M-j, l]', __FILE__),
+            'Y-M-j' => __('2026-Apr-14 [Y-M-j]', __FILE__),
+            'YMj' => __('2026Apr14 [YMj]', __FILE__),
+            'l, F j, Y' => __('Tuesday, April 14, 2026 [l, F j, Y]', __FILE__),
+            'F j, Y' => __('April 14, 2026 [F j, Y]', __FILE__),
+            'M j, Y' => __('Apr 14, 2026 [M j, Y]', __FILE__),
             'm/d/Y' => '04/14/2026 [m/d/Y]',
             'm.d.Y' => '04.14.2026 [m.d.Y]',
             'm/d/y' => '04/14/26 [m/d/y]',
@@ -1787,9 +2228,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'hashSalt';
         $f->showIf = 'trackingEnabled=1';
-        $f->label = 'Custom hash salt (optional)';
+        $f->label = __('Custom hash salt (optional)', __FILE__);
         $f->value = $data['hashSalt'] ?? '';
-        $f->description = 'Advanced option. Usually best left empty. A custom salt changes how anonymous visitor and session hashes are generated for this installation.';
+        $f->description = __('Advanced option. Usually best left empty. A custom salt changes how anonymous visitor and session hashes are generated for this installation.', __FILE__);
         $wrapper->add($f);
 
         // ------------------------------------------------------------------
@@ -1798,56 +2239,56 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // ------------------------------------------------------------------
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'botFilterEnabled';
-        $f->label = 'Behavioral bot filter';
-        $f->label2 = 'Flag headless / proxy-fleet traffic and hide it from reporting';
+        $f->label = __('Behavioral bot filter', __FILE__);
+        $f->label2 = __('Flag headless / proxy-fleet traffic and hide it from reporting', __FILE__);
         $f->icon = 'shield';
-        $f->description = 'Runs hourly. Marks sessions that match a bot pattern (many single-hit, no-referrer sessions sharing one user agent across many IPs, or excessive single-hit sessions from one IP). Flagged rows stay in the database for review but are excluded from the dashboard.';
+        $f->description = __('Runs hourly. Marks sessions that match a bot pattern (many single-hit, no-referrer sessions sharing one user agent across many IPs, or excessive single-hit sessions from one IP). Flagged rows stay in the database for review but are excluded from the dashboard.', __FILE__);
         if(!empty($data['botFilterEnabled'])) $f->attr('checked', 'checked');
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'botFleetMinSessions';
         $f->showIf = 'botFilterEnabled=1';
-        $f->label = 'UA fleet: min sessions';
+        $f->label = __('UA fleet: min sessions', __FILE__);
         $f->columnWidth = 25;
         $f->value = isset($data['botFleetMinSessions']) ? (int) $data['botFleetMinSessions'] : 20;
-        $f->description = 'Minimum single-hit, no-referrer sessions sharing one user agent before it is treated as a fleet.';
+        $f->description = __('Minimum single-hit, no-referrer sessions sharing one user agent before it is treated as a fleet.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'botFleetMinIps';
         $f->showIf = 'botFilterEnabled=1';
-        $f->label = 'UA fleet: min distinct IPs';
+        $f->label = __('UA fleet: min distinct IPs', __FILE__);
         $f->columnWidth = 25;
         $f->value = isset($data['botFleetMinIps']) ? (int) $data['botFleetMinIps'] : 5;
-        $f->description = 'Minimum distinct IPs the shared user agent must span.';
+        $f->description = __('Minimum distinct IPs the shared user agent must span.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'botFleetWindowMinutes';
         $f->showIf = 'botFilterEnabled=1';
-        $f->label = 'UA fleet: window (minutes)';
+        $f->label = __('UA fleet: window (minutes)', __FILE__);
         $f->columnWidth = 25;
         $f->value = isset($data['botFleetWindowMinutes']) ? (int) $data['botFleetWindowMinutes'] : 240;
-        $f->description = 'Time window the fleet activity must cluster within.';
+        $f->description = __('Time window the fleet activity must cluster within.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldInteger');
         $f->name = 'botIpMaxHitsPerHour';
         $f->showIf = 'botFilterEnabled=1';
-        $f->label = 'Single IP: max sessions/hour';
+        $f->label = __('Single IP: max sessions/hour', __FILE__);
         $f->columnWidth = 25;
         $f->value = isset($data['botIpMaxHitsPerHour']) ? (int) $data['botIpMaxHitsPerHour'] : 30;
-        $f->description = 'Single-hit, no-referrer sessions from one IP in one hour before that IP is flagged.';
+        $f->description = __('Single-hit, no-referrer sessions from one IP in one hour before that IP is flagged.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'bot404ShowBots';
         $f->showIf = 'botFilterEnabled=1';
-        $f->label = '404 panel: show bot traffic';
-        $f->label2 = 'Include bot-flagged sessions in the 404 pages panel';
+        $f->label = __('404 panel: show bot traffic', __FILE__);
+        $f->label2 = __('Include bot-flagged sessions in the 404 pages panel', __FILE__);
         $f->icon = 'bug';
-        $f->description = 'Off by default: bot-flagged sessions are hidden from the 404 panel (consistent with all other panels). Enable to include scanner probes in the 404 panel for security visibility — useful for spotting what attackers are targeting.';
+        $f->description = __('Off by default: bot-flagged sessions are hidden from the 404 panel (consistent with all other panels). Enable to include scanner probes in the 404 panel for security visibility — useful for spotting what attackers are targeting.', __FILE__);
         $current = array_key_exists('bot404ShowBots', $data) ? $data['bot404ShowBots'] : 0;
         if(!empty($current)) $f->attr('checked', 'checked');
         $wrapper->add($f);
@@ -1858,36 +2299,37 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // ------------------------------------------------------------------
         $f = $wire->modules->get('InputfieldCheckbox');
         $f->name = 'honeypotEnabled';
-        $f->label = 'Form spam honeypot';
-        $f->label2 = 'Add a hidden honeypot field to front-end POST forms';
+        $f->label = __('Form spam honeypot', __FILE__);
+        $f->label2 = __('Add a hidden honeypot field to front-end POST forms', __FILE__);
         $f->icon = 'bug';
-        $f->description = 'Adds an invisible field to every POST form on the front end (FormBuilder, LoginRegister, custom forms). People never see it; spam bots fill it in. A filled honeypot flags that visitor\'s analytics session as a bot (reason "honeypot"), which the behavioural filter cannot do for multi-page form spam. Works in every tracking mode.';
-        $f->notes = 'Exclude a single form by adding the attribute data-pwna-no-honeypot to its <form> tag, or list its id below. Superusers are never affected.';
+        $f->description = __('Adds an invisible field to every POST form on the front end (FormBuilder, LoginRegister, custom forms). People never see it; spam bots fill it in. A filled honeypot flags that visitor\'s analytics session as a bot (reason "honeypot"), which the behavioural filter cannot do for multi-page form spam. Works in every tracking mode.', __FILE__);
+        $f->notes = (__('Exclude a single form by adding the attribute data-pwna-no-honeypot to its', __FILE__) . ' <form> ' .
+            __('tag, or list its id below. Superusers are never affected.', __FILE__));
         if(!empty($data['honeypotEnabled'])) $f->attr('checked', 'checked');
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldRadios');
         $f->name = 'honeypotAction';
         $f->showIf = 'honeypotEnabled=1';
-        $f->label = 'When the honeypot is filled';
+        $f->label = __('When the honeypot is filled', __FILE__);
         $f->addOptions([
-            'flag' => 'Flag the session as a bot only (recommended — the form still processes normally)',
-            'block' => 'Flag and stop the submission (HTTP 403 before any form processing)',
+            'flag' => __('Flag the session as a bot only (recommended — the form still processes normally)', __FILE__),
+            'block' => __('Flag and stop the submission (HTTP 403 before any form processing)', __FILE__),
         ]);
         $f->value = (string) $data['honeypotAction'] === 'block' ? 'block' : 'flag';
-        $f->description = 'Blocking also stops the spam itself. Start with "flag only" and check the Bot traffic report on the System tab before switching to blocking.';
+        $f->description = __('Blocking also stops the spam itself. Start with "flag only" and check the Bot traffic report on the System tab before switching to blocking.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'honeypotFieldName';
         $f->showIf = 'honeypotEnabled=1';
-        $f->label = 'Honeypot field name';
+        $f->label = __('Honeypot field name', __FILE__);
         $f->value = (string) ($data['honeypotFieldName'] ?? '');
         $f->pattern = '^[A-Za-z][A-Za-z0-9_-]{2,40}$';
-        $f->description = 'Leave empty to use an automatic, site-specific name. Must not match any real field name in your forms.';
+        $f->description = __('Leave empty to use an automatic, site-specific name. Must not match any real field name in your forms.', __FILE__);
         try {
             if(isset($naInstance) && $naInstance && method_exists($naInstance, 'getHoneypotFieldName')) {
-                $f->notes = 'Current name: ' . $naInstance->getHoneypotFieldName();
+                $f->notes = (__('Current name:', __FILE__) . ' ') . $naInstance->getHoneypotFieldName();
             }
         } catch(\Throwable $e) {}
         $wrapper->add($f);
@@ -1895,9 +2337,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f = $wire->modules->get('InputfieldText');
         $f->name = 'honeypotSkipForms';
         $f->showIf = 'honeypotEnabled=1';
-        $f->label = 'Skip forms with these ids';
+        $f->label = __('Skip forms with these ids', __FILE__);
         $f->value = (string) ($data['honeypotSkipForms'] ?? '');
-        $f->description = 'Comma-separated form id attributes that must not get the honeypot (for example forms posting to external services).';
+        $f->description = __('Comma-separated form id attributes that must not get the honeypot (for example forms posting to external services).', __FILE__);
         $wrapper->add($f);
 
         // ------------------------------------------------------------------
@@ -1946,20 +2388,19 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // Groups: [fieldset label, icon, collapsed?, [[field, columnWidth%], ...]]
         $groups = [
             [
-                'General tracking',
+                __('General tracking', __FILE__),
                 'toggle-on',
                 false,
                 [
                     ['trackingEnabled', 100],
-                    ['eventTrackingEnabled', 50],
-                    ['showPageEditAnalytics', 50],
-                    ['botDetectionStatus', 100],
                     ['trackingMode', 50],
                     ['trackingStorageMode', 50],
+                    ['eventTrackingEnabled', 50],
+                    ['showPageEditAnalytics', 50],
                 ],
             ],
             [
-                'Privacy & consent',
+                __('Privacy & consent', __FILE__),
                 'shield',
                 true,
                 [
@@ -1973,7 +2414,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ],
             ],
             [
-                'Data retention & performance',
+                __('Data retention & performance', __FILE__),
                 'database',
                 true,
                 [
@@ -1988,7 +2429,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ],
             ],
             [
-                'Filters & exclusions',
+                __('Filters & exclusions', __FILE__),
                 'filter',
                 true,
                 [
@@ -2003,7 +2444,21 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ],
             ],
             [
-                'Form spam protection',
+                __('Bot filtering', __FILE__),
+                'user-secret',
+                true,
+                [
+                    ['botDetectionStatus', 100],
+                    ['botFilterEnabled', 100],
+                    ['botFleetMinSessions', 50],
+                    ['botFleetMinIps', 50],
+                    ['botFleetWindowMinutes', 50],
+                    ['botIpMaxHitsPerHour', 50],
+                    ['bot404ShowBots', 100],
+                ],
+            ],
+            [
+                __('Form spam protection', __FILE__),
                 'bug',
                 true,
                 [
@@ -2014,16 +2469,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ],
             ],
             [
-                'Dashboard display',
+                __('Dashboard display', __FILE__),
                 'tachometer',
                 true,
                 [
                     ['dashboardDefaultRange', 50],
                     ['displayDateFormat', 50],
+                    ['autoInstallTranslations', 100],
                 ],
             ],
             [
-                'Monthly email reports',
+                __('Monthly email reports', __FILE__),
                 'envelope',
                 true,
                 [
@@ -2042,11 +2498,20 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ],
             ],
             [
-                'Advanced',
+                __('Advanced', __FILE__),
                 'wrench',
                 true,
                 [
                     ['hashSalt', 100],
+                    ['deleteDataOnUninstall', 100],
+                ],
+            ],
+            [
+                __('Tracking health & diagnostics', __FILE__),
+                'heartbeat',
+                true,
+                [
+                    ['trackingHealth', 100],
                 ],
             ],
         ];
@@ -2054,11 +2519,24 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $newWrapper = new InputfieldWrapper();
         $assigned = [];
 
+        // The system check sits above the groups, on its own.
+        if(isset($byName['systemCheck'])) {
+            $newWrapper->add($byName['systemCheck']);
+            $assigned['systemCheck'] = true;
+        }
+
         foreach($groups as $g) {
             list($label, $icon, $collapsed, $fields) = $g;
             $fs = $wire->modules->get('InputfieldFieldset');
             $fs->label = $label;
             if($icon) $fs->icon = $icon;
+            // The diagnostics group opens by itself when it has something to say:
+            // a test result dialog (which cannot show from inside a collapsed
+            // fieldset) or a detected problem.
+            if(isset($byName['trackingHealth']) && $fields[0][0] === 'trackingHealth') {
+                $healthMarkup = (string) $byName['trackingHealth']->value;
+                if(strpos($healthMarkup, 'pwna-diagnostic-dialog') !== false || strpos($healthMarkup, 'pwna-diagnostic-message') !== false) $collapsed = false;
+            }
             $fs->collapsed = $collapsed ? Inputfield::collapsedYes : Inputfield::collapsedNo;
 
             $hasAny = false;
@@ -2066,6 +2544,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 list($fieldName, $width) = $entry;
                 if(!isset($byName[$fieldName])) continue;
                 $field = $byName[$fieldName];
+                // A group that holds only this one status field: its own header
+                // would just repeat the group title.
+                if($fieldName === 'trackingHealth') $field->skipLabel = Inputfield::skipLabelHeader;
                 if($width && $width > 0 && $width <= 100) {
                     $field->columnWidth = (int) $width;
                 }
@@ -2098,7 +2579,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(!$page || !$page->id) return false;
         if($page->template && $page->template->name === 'admin') return false;
         if($this->isIgnorableRequestForPageview()) return false;
-        if($this->isSuspiciousProbePath()) return false;
+        // Probe patterns only apply to URLs that are not a real page: /prijava/,
+        // /account/ or /register/ that exist on the site are normal pages.
+        if($this->is404Page($page) && $this->isSuspiciousProbePath()) return false;
         if($this->requireConsent && !$this->hasConsentCookie()) return false;
 
         foreach($this->getExcludedPathPrefixes() as $prefix) {
@@ -2179,8 +2662,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(in_array($entry, $lines, true)) return true;
         $lines[] = $entry;
         $newValue = implode("\n", array_filter($lines));
-        $this->wire('modules')->saveConfig($this, 'ipBlocklist', $newValue);
-        $this->ipBlocklist = $newValue;
+        $this->saveConfigValue('ipBlocklist', $newValue);
         return true;
     }
 
@@ -2458,9 +2940,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($endpoint === 'realtime') {
             $this->handleRealtimeRequest();
         }
-        if((int) $this->wire('input')->get('pwna_event') === 1) {
-            $this->handleTrackingRequest();
-        }
+        // The legacy "?pwna_event=1 on any page URL" route was removed in 1.0.40:
+        // the tracker has only used /pwna-track/ for many releases, and beacons sent
+        // that way skipped the page/path/title verification of /pwna-track/.
     }
 
     public function handleTrackRoute(HookEvent $event) {
@@ -2539,11 +3021,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $ua = isset($_SERVER['HTTP_USER_AGENT']) ? trim((string) $_SERVER['HTTP_USER_AGENT']) : '';
         if($this->isBotUserAgent($ua)) return;
         if($this->isOptOutSignalRequest()) return;
-        if($this->isSuspiciousProbePath()) return;
         if($this->isIpBlocked()) return;
 
-        $ids = $this->getOrCreateTrackingIds();
         $statusCode = $this->detectStatusCode($page);
+        if($statusCode === 404 && $this->isSuspiciousProbePath()) return;
+        $ids = $this->getOrCreateTrackingIds();
         $path = $statusCode === 404 ? $this->getRequestedPathWithoutQuery() : $this->getCanonicalPagePath($page);
 
         // Skip 404 if path is actually resolvable via redirect modules
@@ -2688,11 +3170,6 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return $scheme . '://' . $host . $uri;
     }
 
-    protected function getCurrentPageEventEndpointUrl() {
-        $url = $this->getCurrentRequestUrl();
-        return $url . (strpos($url, '?') === false ? '?' : '&') . 'pwna_event=1';
-    }
-
     protected function cleanTextValue($value, $maxLen = 255) {
         $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $value = strip_tags($value);
@@ -2775,20 +3252,23 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $removedEntries = 0;
         $affectedDays = [];
 
-        // 1. Get all distinct paths from hits and check each via isSuspiciousProbePath
-        $stmt = $db->prepare("SELECT DISTINCT path FROM `" . self::HITS_TABLE . "`");
+        // 1. Get distinct paths that are NOT a real page (404 or no page id) and
+        // check each via isSuspiciousProbePath. Hits of existing pages such as
+        // /prijava/ or /account/ are never removed by this cleanup.
+        $notAPage = "(`page_id` = 0 OR `status_code` = 404)";
+        $stmt = $db->prepare("SELECT DISTINCT path FROM `" . self::HITS_TABLE . "` WHERE {$notAPage}");
         $stmt->execute();
         $paths = $stmt->fetchAll(\PDO::FETCH_COLUMN) ?: [];
 
         foreach($paths as $path) {
             if($this->isSuspiciousProbePath($path)) {
-                $this->collectAffectedHitDays($affectedDays, "`path` = :path", [':path' => $path]);
+                $this->collectAffectedHitDays($affectedDays, "`path` = :path AND {$notAPage}", [':path' => $path]);
 
-                $del = $db->prepare("DELETE FROM `" . self::HITS_TABLE . "` WHERE path = :path");
+                $del = $db->prepare("DELETE FROM `" . self::HITS_TABLE . "` WHERE path = :path AND {$notAPage}");
                 $del->execute([':path' => $path]);
                 $removedEntries += (int) $del->rowCount();
 
-                $del2 = $db->prepare("DELETE FROM `" . self::SESSIONS_TABLE . "` WHERE current_path = :path");
+                $del2 = $db->prepare("DELETE FROM `" . self::SESSIONS_TABLE . "` WHERE current_path = :path AND {$notAPage}");
                 $del2->execute([':path' => $path]);
                 $removedEntries += (int) $del2->rowCount();
             }
@@ -2997,6 +3477,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $this->sendTrackingResponse(405, ['ok' => false, 'message' => 'Method not allowed']);
         }
         if($this->isTrackRateLimited()) $this->sendTrackingResponse(429);
+        // Loopback request of "Run tracking test": reaching this point proves the
+        // endpoint works. Never let it continue into a stored pageview.
+        if((int) $this->wire('input')->get('pwna_diagnostic') === 1) $this->sendTrackingResponse(204);
 
         $payload = $this->getIncomingPayload();
         if(($payload['type'] ?? '') === 'event') {
@@ -3009,7 +3492,6 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($this->isBotUserAgent($ua)) $this->sendTrackingResponse(204);
         if($this->isIpBlocked()) $this->sendTrackingResponse(204);
         if($this->isOptOutSignalRequest()) $this->sendTrackingResponse(204);
-        if($this->isSuspiciousProbePath($payload['path'] ?? null)) $this->sendTrackingResponse(204);
         if($this->requireConsent && !$this->hasConsentCookie()) $this->sendTrackingResponse(204);
 
         $ids = $this->resolveIncomingTrackingIds($payload);
@@ -3048,12 +3530,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $pageId = max(0, (int) ($payload['pageId'] ?? 0));
         $pageTitle = $this->cleanTextValue((string) ($payload['pageTitle'] ?? ''), 255);
         $template = trim((string) ($payload['template'] ?? ''));
-        if($endpointRequest) {
+        // Browser-supplied page data is verified unless the request itself is
+        // bound to a rendered page (never trust it when there is no $page).
+        $verifyPayload = $endpointRequest || !$page || !$page->id;
+        if($verifyPayload) {
             [$pageId, $template, $pageTitle, $isOn404Page] = $this->verifyPayloadPage($pageId, $template, $pageTitle, $path);
             // The 404 page is only ever shown with a 404 status, and real 404
             // beacons have already been through the 404 bot filtering above.
             if($isOn404Page && $statusCode !== 404) $this->sendTrackingResponse(204);
         }
+        // Probe patterns apply only to paths that did not verify as a real page.
+        if(($statusCode === 404 || $pageId < 1) && $this->isSuspiciousProbePath($path)) $this->sendTrackingResponse(204);
         if($statusCode === 404) {
             $template = '404';
             $pageId = 0;
@@ -3124,7 +3611,55 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $this->wire('log')->save('native-analytics', 'Realtime session upsert failed: ' . $e->getMessage());
         }
 
+        $this->runFallbackCronAfterBeacon();
         $this->sendTrackingResponse(204);
+    }
+
+    /**
+     * Scheduled tasks normally run through LazyCron, which needs a regular
+     * ProcessWire page request. Tracking beacons end before that, so on a site
+     * served entirely from a page cache (ProCache, CDN) nothing would trigger
+     * them. When they are clearly overdue, a recorded pageview runs them: the
+     * beacon is answered first, then the work is done.
+     */
+    protected function runFallbackCronAfterBeacon() {
+        $now = time();
+        $lastHourly = strtotime((string) $this->lastCronRunAt) ?: 0;
+        $hourlyDue = $lastHourly < $now - 2 * 3600;
+        $yesterday = date('Y-m-d', strtotime('-1 day'));
+        $dailyDue = (string) $this->lastAggregatedDay < $yesterday && (int) date('G') >= 1;
+        if(!$hourlyDue && !$dailyDue) return;
+
+        // Re-read the stored markers: another request may have just done it.
+        try {
+            $cfg = $this->wire('modules')->getConfig('NativeAnalytics');
+            if(is_array($cfg)) {
+                if($hourlyDue && (strtotime((string) ($cfg['lastCronRunAt'] ?? '')) ?: 0) >= $now - 2 * 3600) $hourlyDue = false;
+                if($dailyDue && (string) ($cfg['lastAggregatedDay'] ?? '') >= $yesterday) $dailyDue = false;
+            }
+        } catch(\Throwable $e) {
+            return;
+        }
+        if(!$hourlyDue && !$dailyDue) return;
+
+        // Claim the hourly slot before doing the work.
+        $this->saveConfigValue('lastCronRunAt', date('Y-m-d H:i:s'));
+
+        if(!headers_sent()) {
+            http_response_code(204);
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('X-Robots-Tag: noindex, nofollow');
+        }
+        ignore_user_abort(true);
+        if(function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+
+        try {
+            if($hourlyDue) $this->handleHourlyCron();
+            if($dailyDue) $this->handleDailyCron();
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Fallback scheduled tasks failed: ' . $e->getMessage());
+        }
+        exit;
     }
 
     /**
@@ -3273,7 +3808,6 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($this->isBotUserAgent($ua)) $this->sendTrackingResponse(204);
         if($this->isIpBlocked()) $this->sendTrackingResponse(204);
         if($this->isOptOutSignalRequest()) $this->sendTrackingResponse(204);
-        if($this->isSuspiciousProbePath($payload['path'] ?? null)) $this->sendTrackingResponse(204);
         if($this->requireConsent && !$this->hasConsentCookie()) $this->sendTrackingResponse(204);
 
         $ids = $this->resolveIncomingTrackingIds($payload);
@@ -3296,7 +3830,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $pageId = max(0, (int) ($payload['pageId'] ?? 0));
         $pageTitle = $this->cleanTextValue((string) ($payload['pageTitle'] ?? ''), 255);
         $template = trim((string) ($payload['template'] ?? ''));
-        if($endpointRequest) [$pageId, $template, $pageTitle] = $this->verifyPayloadPage($pageId, $template, $pageTitle, $path);
+        if($endpointRequest || !$page || !$page->id) [$pageId, $template, $pageTitle] = $this->verifyPayloadPage($pageId, $template, $pageTitle, $path);
         if(!$endpointRequest && $page && $page->id && $page->template && $page->template->name !== 'admin') {
             if($pageId < 1) $pageId = (int) $page->id;
             if($pageTitle === '') $pageTitle = $this->cleanTextValue((string) $page->get('title'), 255);
@@ -3311,6 +3845,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
         // Never record an event whose path is the tracking endpoint itself.
         if($this->isEndpointPath($path)) $this->sendTrackingResponse(204);
+        if($pageId < 1 && $this->isSuspiciousProbePath((string) strtok($path, '?'))) $this->sendTrackingResponse(204);
 
         $row = [
             'created_at' => date('Y-m-d H:i:s'),
@@ -3472,6 +4007,23 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return $count > $limit;
     }
 
+    /**
+     * Remove the rate limiter's counter files and its folder (on uninstall).
+     */
+    protected function clearRateLimitFiles() {
+        try {
+            $dir = $this->wire('config')->paths->cache . 'NativeAnalytics/ratelimit/';
+            if(!is_dir($dir)) return;
+            foreach(glob($dir . '*.cnt') ?: [] as $file) {
+                if(is_file($file)) @unlink($file);
+            }
+            @rmdir($dir);
+            @rmdir(dirname($dir)); // only succeeds when nothing else is left in it
+        } catch(\Throwable $e) {
+            // non-fatal
+        }
+    }
+
     protected function sendTrackingResponse($status = 200, array $payload = []) {
         http_response_code((int) $status);
         header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -3485,10 +4037,28 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     public function handleDailyCron() {
-        $day = date('Y-m-d', strtotime('-1 day'));
-        $this->rebuildDailyAggregate($day);
-        $this->rebuildEventDailyAggregate($day);
-        $this->rebuildGoalDailyAggregate($day);
+        // Rebuild yesterday plus any day missed since the last run. LazyCron only
+        // runs on rendered page views (tracking beacons exit earlier), so on sites
+        // with full-page caching (ProCache) or quiet periods whole days could be
+        // skipped and their aggregates were never built.
+        $yesterday = date('Y-m-d', strtotime('-1 day'));
+        $last = (string) $this->lastAggregatedDay;
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $last) ? date('Y-m-d', strtotime($last . ' +1 day')) : $yesterday;
+        // Never further back than the days whose raw rows are still complete.
+        $keepDays = min(max(7, (int) $this->rawRetentionDays), max(7, (int) $this->rawEventRetentionDays));
+        $oldest = date('Y-m-d', strtotime('-' . min(35, $keepDays - 1) . ' days'));
+        if($from < $oldest) $from = $oldest;
+        if($from > $yesterday) $from = $yesterday;
+        for($day = $from; $day <= $yesterday; $day = date('Y-m-d', strtotime($day . ' +1 day'))) {
+            try {
+                $this->rebuildDailyAggregate($day);
+                $this->rebuildEventDailyAggregate($day);
+                $this->rebuildGoalDailyAggregate($day);
+            } catch(\Throwable $e) {
+                $this->wire('log')->save('native-analytics', 'Daily aggregate rebuild failed for ' . $day . ': ' . $e->getMessage());
+            }
+        }
+        $this->saveConfigValue('lastAggregatedDay', $yesterday);
         $deleted = $this->purgeOldHits() + $this->purgeOldEvents();
         $this->purgeOldAttribution();
         $this->saveConfigValue('lastPurgeAt', date('Y-m-d H:i:s'));
@@ -3504,9 +4074,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
 
         $this->maybeSendMonthlyReport();
+        $this->refreshCloudflareRanges();
     }
 
     public function handleHourlyCron() {
+        $this->saveConfigValue('lastCronRunAt', date('Y-m-d H:i:s'));
         if(!empty($this->botFilterEnabled)) $this->markBehavioralBots(24);
         foreach([date('Y-m-d', strtotime('-1 day')), date('Y-m-d')] as $day) {
             $this->rebuildDailyAggregate($day);
@@ -3552,7 +4124,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $uaWindow   = max(5, (int) $this->botFleetWindowMinutes);
         $ipHits     = max(2, (int) $this->botIpMaxHitsPerHour);
 
-        $result = ['ua_fleet' => 0, 'ip_excessive' => 0, 'scanner_404' => 0, 'events_propagated' => 0];
+        $result = ['ua_fleet' => 0, 'ip_excessive' => 0, 'scanner_404' => 0, 'events_propagated' => 0, 'attribution_propagated' => 0];
         $since = date('Y-m-d H:i:s', time() - ($lookbackHours * 3600));
 
         try {
@@ -3649,11 +4221,37 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $stmt = $db->prepare($sql);
             $stmt->execute([':since' => $since]);
             $result['events_propagated'] = (int) $stmt->rowCount();
+
+            // Propagate to first-touch attribution as well, otherwise the
+            // Channels / attributed campaigns reports keep counting these sessions.
+            $result['attribution_propagated'] = $this->propagateBotFlagToAttribution($since);
         } catch(\Throwable $e) {
             $this->wire('log')->save('native-analytics', 'markBehavioralBots failed: ' . $e->getMessage());
         }
 
         return $result;
+    }
+
+    /**
+     * Mark attribution rows of sessions that have flagged hits since $since.
+     *
+     * @param string $since 'Y-m-d H:i:s'; '' = whole raw-hit history.
+     * @return int Rows updated.
+     */
+    protected function propagateBotFlagToAttribution($since = '') {
+        $db = $this->wire('database');
+        $hits = self::HITS_TABLE;
+        $attr = self::ATTRIBUTION_TABLE;
+        $sinceSql = $since !== '' ? ' AND `created_at` >= :since' : '';
+        $stmt = $db->prepare("UPDATE `{$attr}` a
+            JOIN (
+                SELECT DISTINCT `session_hash` FROM `{$hits}`
+                WHERE `is_bot` = 1 AND `session_hash` <> ''{$sinceSql}
+            ) b ON b.`session_hash` = a.`session_hash`
+            SET a.`is_bot` = 1
+            WHERE a.`is_bot` = 0");
+        $stmt->execute($since !== '' ? [':since' => $since] : []);
+        return (int) $stmt->rowCount();
     }
 
     /**
@@ -3772,8 +4370,149 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return $flagged;
     }
 
+    /**
+     * Day on which the retention purge cuts the raw hits (it deletes by time,
+     * so this day is only partly present). Days after it are complete.
+     */
+    public function getRawHitsCutoffDay() {
+        return date('Y-m-d', strtotime('-' . max(7, (int) $this->rawRetentionDays) . ' days'));
+    }
+
+    public function getRawEventsCutoffDay() {
+        return date('Y-m-d', strtotime('-' . max(7, (int) $this->rawEventRetentionDays) . ' days'));
+    }
+
+    /**
+     * Oldest day that still has raw hits ('' when the table is empty).
+     */
+    protected function getOldestRawHitDay() {
+        if($this->oldestRawHitDay !== null) return $this->oldestRawHitDay;
+        try {
+            $this->oldestRawHitDay = (string) $this->wire('database')->query("SELECT MIN(`created_date`) FROM `" . self::HITS_TABLE . "`")->fetchColumn();
+        } catch(\Throwable $e) {
+            $this->oldestRawHitDay = '';
+        }
+        return $this->oldestRawHitDay;
+    }
+
+    /**
+     * Last day that pageview reports read from the daily aggregates instead of
+     * the raw hits: the day the retention purge has reached (or the oldest day
+     * that still has raw rows, when retention was raised later). Never today or
+     * yesterday, whose aggregates are still being rebuilt.
+     */
+    public function getAggregateBoundaryDay() {
+        if($this->aggregateBoundaryDay !== null) return $this->aggregateBoundaryDay;
+        $boundary = $this->getRawHitsCutoffDay();
+        $oldest = $this->getOldestRawHitDay();
+        if($oldest !== '' && $oldest > $boundary) {
+            // Raw hits start after the retention cut-off. Normally that is simply
+            // the site's first tracked day, complete in the raw table, so only
+            // the days before it (if any) come from aggregates. If the stored
+            // total for that day is higher than its raw rows, it was cut by an
+            // earlier purge (retention raised since): then it is read from the
+            // aggregates as well.
+            $boundary = date('Y-m-d', strtotime($oldest . ' -1 day'));
+            try {
+                $db = $this->wire('database');
+                $stmt = $db->prepare("SELECT `views` FROM `" . self::TOTALS_TABLE . "` WHERE `day` = :d AND `template` = ''");
+                $stmt->execute([':d' => $oldest]);
+                $stored = (int) $stmt->fetchColumn();
+                if($stored > 0) {
+                    $stmt = $db->prepare("SELECT COUNT(*) FROM `" . self::HITS_TABLE . "` WHERE `created_date` = :d AND `is_bot` = 0 AND `status_code` <> 404");
+                    $stmt->execute([':d' => $oldest]);
+                    if($stored > (int) $stmt->fetchColumn()) $boundary = $oldest;
+                }
+            } catch(\Throwable $e) {
+                // keep the raw-first boundary
+            }
+        }
+        $limit = date('Y-m-d', strtotime('-2 days'));
+        return $this->aggregateBoundaryDay = ($boundary > $limit ? $limit : $boundary);
+    }
+
+    /**
+     * True when a range actually contains days that are read from the daily
+     * aggregates (a boundary alone is not enough: on a young site there is
+     * simply no data before it).
+     */
+    public function rangeUsesAggregates($days) {
+        $range = $this->getDateRangeForDays($days);
+        $boundary = $this->getAggregateBoundaryDay();
+        if((string) $range['start_date'] > $boundary) return false;
+        try {
+            $stmt = $this->wire('database')->prepare("SELECT 1 FROM `" . self::DAILY_TABLE . "` WHERE `day` >= :s AND `day` <= :e LIMIT 1");
+            $stmt->execute([':s' => $range['start_date'], ':e' => min($boundary, (string) $range['end_date'])]);
+            return (bool) $stmt->fetchColumn();
+        } catch(\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Split a range into the part served by daily aggregates and the part
+     * served by raw hits. Either can be null.
+     *
+     * @return array ['agg' => ?array, 'raw' => ?array]
+     */
+    protected function splitRangeForAggregates(array $range, array $filters = []) {
+        if(!empty($filters['include_bots'])) return ['agg' => null, 'raw' => $range]; // aggregates exclude bots
+        $boundary = $this->getAggregateBoundaryDay();
+        if($range['start_date'] > $boundary) return ['agg' => null, 'raw' => $range];
+        if($range['end_date'] <= $boundary) return ['agg' => $range, 'raw' => null];
+        return [
+            'agg' => $this->getDateRangeBetween($range['start_date'], $boundary, 1),
+            'raw' => $this->getDateRangeBetween(date('Y-m-d', strtotime($boundary . ' +1 day')), $range['end_date'], 1),
+        ];
+    }
+
+    /**
+     * Per-day pageview totals (404s and bots excluded) from the aggregates.
+     *
+     * Site-wide and per-template numbers come from the exact daily totals.
+     * Days without a totals row (purged before 1.0.41) and page-filtered
+     * requests are summed from the per-page aggregates; for those days views
+     * are exact while uniques/sessions count a visitor once per page viewed.
+     *
+     * @return array [ 'Y-m-d' => ['views' => int, 'uniques' => int, 'sessions' => int] ]
+     */
+    protected function getAggregatedDailyTotals($startDay, $endDay, array $filters = []) {
+        $db = $this->wire('database');
+        $out = [];
+        $pageId = (int) ($filters['page_id'] ?? 0);
+        $template = (string) ($filters['template'] ?? '');
+        try {
+            if($pageId < 1) {
+                $stmt = $db->prepare("SELECT `day`, `views`, `uniques`, `sessions` FROM `" . self::TOTALS_TABLE . "`
+                    WHERE `day` >= :s AND `day` <= :e AND `template` = :t");
+                $stmt->execute([':s' => $startDay, ':e' => $endDay, ':t' => $template]);
+                foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $out[(string) $row['day']] = ['views' => (int) $row['views'], 'uniques' => (int) $row['uniques'], 'sessions' => (int) $row['sessions']];
+                }
+            }
+            $where = "`day` >= :s AND `day` <= :e AND `template` <> '404'";
+            $params = [':s' => $startDay, ':e' => $endDay];
+            if($pageId > 0) { $where .= ' AND `page_id` = :p'; $params[':p'] = $pageId; }
+            if($template !== '') { $where .= ' AND `template` = :t'; $params[':t'] = $template; }
+            $stmt = $db->prepare("SELECT `day`, SUM(`views`) AS views, SUM(`uniques`) AS uniques, SUM(`sessions`) AS sessions
+                FROM `" . self::DAILY_TABLE . "` WHERE {$where} GROUP BY `day`");
+            $stmt->execute($params);
+            foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+                $day = (string) $row['day'];
+                if(isset($out[$day])) continue;
+                $out[$day] = ['views' => (int) $row['views'], 'uniques' => (int) $row['uniques'], 'sessions' => (int) $row['sessions']];
+            }
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Aggregated totals read failed: ' . $e->getMessage());
+        }
+        return $out;
+    }
+
     public function rebuildDailyAggregate($day) {
         $day = date('Y-m-d', strtotime($day));
+        // A rebuild replaces the day's aggregates with what the raw hits say.
+        // Once the retention purge has reached a day, that would erase it.
+        if($day <= $this->getRawHitsCutoffDay()) return false;
         $nextDay = date('Y-m-d', strtotime($day . ' +1 day'));
         $db = $this->wire('database');
 
@@ -3789,10 +4528,146 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             GROUP BY `page_id`, `template`, `path`, `path_hash`";
         $stmt = $db->prepare($sql);
         $stmt->execute([':day' => $day, ':start' => $day . ' 00:00:00', ':end' => $nextDay . ' 00:00:00']);
+
+        // Exact site-wide and per-template totals for the day.
+        $params = [':day' => $day, ':start' => $day . ' 00:00:00', ':end' => $nextDay . ' 00:00:00'];
+        $stmt = $db->prepare("DELETE FROM `" . self::TOTALS_TABLE . "` WHERE `day` = :day");
+        $stmt->execute([':day' => $day]);
+        $from = "FROM `" . self::HITS_TABLE . "` WHERE `created_at` >= :start AND `created_at` < :end AND `is_bot` = 0 AND `status_code` <> 404";
+        $cols = "(`day`,`template`,`views`,`uniques`,`sessions`)";
+        $counts = "COUNT(*), COUNT(DISTINCT `visitor_hash`), COUNT(DISTINCT `session_hash`)";
+        $stmt = $db->prepare("INSERT INTO `" . self::TOTALS_TABLE . "` {$cols} SELECT :day, '', {$counts} {$from}");
+        $stmt->execute($params);
+        $stmt = $db->prepare("INSERT INTO `" . self::TOTALS_TABLE . "` {$cols} SELECT :day, `template`, {$counts} {$from} AND `template` <> '' GROUP BY `template`");
+        $stmt->execute($params);
+
+        $this->rebuildDimensionAggregate($day);
+        return true;
+    }
+
+    /**
+     * Rebuild the per-dimension daily counts for one day (see DIMS_TABLE).
+     * Same row selection as the raw reports: non-bot hits, 404s included.
+     */
+    protected function rebuildDimensionAggregate($day) {
+        $db = $this->wire('database');
+        $nextDay = date('Y-m-d', strtotime($day . ' +1 day'));
+        $stmt = $db->prepare("DELETE FROM `" . self::DIMS_TABLE . "` WHERE `day` = :day");
+        $stmt->execute([':day' => $day]);
+        $cols = "(`day`,`dim`,`value`,`value_hash`,`views`,`uniques`,`sessions`)";
+        foreach(self::DIM_COLUMNS as $col) {
+            $stmt = $db->prepare("INSERT INTO `" . self::DIMS_TABLE . "` {$cols}
+                SELECT :day, :dim, `{$col}`, MD5(`{$col}`), COUNT(*), COUNT(DISTINCT `visitor_hash`), COUNT(DISTINCT `session_hash`)
+                FROM `" . self::HITS_TABLE . "`
+                WHERE `created_at` >= :start AND `created_at` < :end AND `is_bot` = 0 AND `{$col}` <> ''
+                GROUP BY `{$col}`");
+            $stmt->execute([':day' => $day, ':dim' => $col, ':start' => $day . ' 00:00:00', ':end' => $nextDay . ' 00:00:00']);
+        }
+        // First-touch channels: one attribution row per session.
+        $stmt = $db->prepare("INSERT INTO `" . self::DIMS_TABLE . "` {$cols}
+            SELECT :day, 'channel', `channel`, MD5(`channel`), COUNT(*), COUNT(DISTINCT `visitor_hash`), COUNT(*)
+            FROM `" . self::ATTRIBUTION_TABLE . "`
+            WHERE `created_at` >= :start AND `created_at` < :end AND `is_bot` = 0 AND `channel` <> ''
+            GROUP BY `channel`");
+        $stmt->execute([':day' => $day, ':start' => $day . ' 00:00:00', ':end' => $nextDay . ' 00:00:00']);
+    }
+
+    /**
+     * Summed per-value counts of one dimension over aggregated days.
+     *
+     * @return array [ value => ['views' => int, 'uniques' => int, 'sessions' => int] ]
+     */
+    protected function getAggregatedDimension($dim, $startDay, $endDay, array $excludeValues = []) {
+        $out = [];
+        try {
+            $where = "`dim` = ? AND `day` >= ? AND `day` <= ?";
+            $params = [(string) $dim, (string) $startDay, (string) $endDay];
+            if($excludeValues) {
+                $where .= ' AND `value` NOT IN (' . implode(',', array_fill(0, count($excludeValues), '?')) . ')';
+                foreach($excludeValues as $v) $params[] = (string) $v;
+            }
+            $stmt = $this->wire('database')->prepare("SELECT `value`, SUM(`views`) AS views, SUM(`uniques`) AS uniques, SUM(`sessions`) AS sessions
+                FROM `" . self::DIMS_TABLE . "` WHERE {$where} GROUP BY `value_hash`, `value`");
+            $stmt->execute($params);
+            foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+                $out[(string) $row['value']] = ['views' => (int) $row['views'], 'uniques' => (int) $row['uniques'], 'sessions' => (int) $row['sessions']];
+            }
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Aggregated dimension read failed (' . $dim . '): ' . $e->getMessage());
+        }
+        return $out;
+    }
+
+    /**
+     * Site-wide ranking of one dimension over a range: raw hits for the days
+     * that still have them, DIMS_TABLE for older days.
+     *
+     * Page/template filters and include_bots only exist in the raw data, so
+     * with any of them the aggregated part is left out.
+     *
+     * @param string $column Hit column / dimension name.
+     * @param string $labelKey Key of the value in the returned rows.
+     * @param string $rankBy 'views' or 'sessions'.
+     * @return array Rows [$labelKey, views, uniques, sessions], best first.
+     */
+    protected function getDimensionRanking($column, $labelKey, $days, $limit, array $filters = [], array $excludeValues = [], $rankBy = 'views') {
+        $limit = max(1, (int) $limit);
+        $range = $this->getDateRangeForDays($days);
+        $filtered = !empty($filters['page_id']) || !empty($filters['template']) || !empty($filters['include_bots']);
+        $split = $filtered ? ['agg' => null, 'raw' => $range] : $this->splitRangeForAggregates($range, $filters);
+        $merged = [];
+        if($split['raw']) {
+            $db = $this->wire('database');
+            if($column === 'channel') {
+                $sql = "SELECT channel AS v, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(*) AS sessions
+                        FROM `" . self::ATTRIBUTION_TABLE . "`
+                        WHERE created_at >= :start AND created_at <= :end" . (empty($filters['include_bots']) ? ' AND is_bot = 0' : '') . "
+                        GROUP BY channel";
+                $params = [':start' => $split['raw']['start'], ':end' => $split['raw']['end']];
+            } else {
+                $extra = ["{$column} != ''"];
+                if($excludeValues) {
+                    $quoted = array_map(function($v) use ($db) { return $db->quote((string) $v); }, $excludeValues);
+                    $extra[] = $column . ' NOT IN (' . implode(',', $quoted) . ')';
+                }
+                $where = $this->buildWhere($filters, $split['raw'], $extra);
+                $sql = "SELECT {$column} AS v, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                        FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']} GROUP BY {$column}";
+                $params = $where['params'];
+            }
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+            foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+                $merged[(string) $row['v']] = ['views' => (int) $row['views'], 'uniques' => (int) $row['uniques'], 'sessions' => (int) $row['sessions']];
+            }
+        }
+        if($split['agg']) {
+            foreach($this->getAggregatedDimension($column, $split['agg']['start_date'], $split['agg']['end_date'], $excludeValues) as $value => $counts) {
+                if(!isset($merged[$value])) { $merged[$value] = $counts; continue; }
+                foreach($counts as $metric => $n) $merged[$value][$metric] += $n;
+            }
+        }
+        // Different detector versions stored different names for the same thing.
+        $aliases = $column === 'os' ? ['Mac' => 'macOS', 'UNK' => '', 'GNU/Linux' => 'Linux'] : ($column === 'browser' ? ['UNK' => ''] : []);
+        foreach($aliases as $from => $to) {
+            if(!isset($merged[$from])) continue;
+            if($to !== '') {
+                if(!isset($merged[$to])) $merged[$to] = ['views' => 0, 'uniques' => 0, 'sessions' => 0];
+                foreach($merged[$from] as $metric => $n) $merged[$to][$metric] += $n;
+            }
+            unset($merged[$from]);
+        }
+        $rows = [];
+        foreach($merged as $value => $counts) $rows[] = [$labelKey => (string) $value] + $counts;
+        usort($rows, function($a, $b) use ($rankBy) {
+            return ($b[$rankBy] <=> $a[$rankBy]) ?: ($b['uniques'] <=> $a['uniques']);
+        });
+        return array_slice($rows, 0, $limit);
     }
 
     public function rebuildEventDailyAggregate($day) {
         $day = date('Y-m-d', strtotime($day));
+        if($day <= $this->getRawEventsCutoffDay()) return false; // raw events purged: keep the aggregate
         $nextDay = date('Y-m-d', strtotime($day . ' +1 day'));
         $db = $this->wire('database');
 
@@ -3812,6 +4687,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function rebuildGoalDailyAggregate($day) {
         $day = date('Y-m-d', strtotime($day));
+        // Goals are computed from raw hits (page goals) and raw events (event goals).
+        if($day <= max($this->getRawHitsCutoffDay(), $this->getRawEventsCutoffDay())) return false;
         $range = $this->getDateRangeBetween($day, $day, 1);
         $db = $this->wire('database');
         $stmt = $db->prepare("DELETE FROM `" . self::GOAL_DAILY_TABLE . "` WHERE `day` = :day");
@@ -3882,7 +4759,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $tables = [
             self::HITS_TABLE, self::EVENTS_TABLE, self::SESSIONS_TABLE,
             self::ATTRIBUTION_TABLE,
-            self::DAILY_TABLE, self::EVENT_DAILY_TABLE, self::GOAL_DAILY_TABLE,
+            self::DAILY_TABLE, self::TOTALS_TABLE, self::DIMS_TABLE, self::EVENT_DAILY_TABLE, self::GOAL_DAILY_TABLE,
         ];
         foreach($tables as $table) {
             try {
@@ -3910,13 +4787,15 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     public function getStorageStats() {
         $db = $this->wire('database');
         $tables = [
-            self::HITS_TABLE       => 'Raw hits',
-            self::EVENTS_TABLE     => 'Raw events',
-            self::SESSIONS_TABLE   => 'Realtime sessions',
-            self::ATTRIBUTION_TABLE => 'Attribution',
-            self::DAILY_TABLE      => 'Daily aggregates',
-            self::EVENT_DAILY_TABLE => 'Event aggregates',
-            self::GOAL_DAILY_TABLE => 'Goal aggregates',
+            self::HITS_TABLE       => __('Raw hits', __FILE__),
+            self::EVENTS_TABLE     => __('Raw events', __FILE__),
+            self::SESSIONS_TABLE   => __('Realtime sessions', __FILE__),
+            self::ATTRIBUTION_TABLE => __('Attribution', __FILE__),
+            self::DAILY_TABLE      => __('Daily aggregates', __FILE__),
+            self::TOTALS_TABLE     => __('Daily totals', __FILE__),
+            self::DIMS_TABLE       => __('Source & technology aggregates', __FILE__),
+            self::EVENT_DAILY_TABLE => __('Event aggregates', __FILE__),
+            self::GOAL_DAILY_TABLE => __('Goal aggregates', __FILE__),
         ];
         $stats = [];
         $totalBytes = 0;
@@ -3980,22 +4859,221 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // configuration. Passing only one runtime marker here can therefore wipe
         // user settings (tracking mode, storage mode, consent options, etc.).
         // Always merge the marker into the currently persisted configuration.
+        // If the stored configuration cannot be read as an array, nothing is
+        // written: saving [$key => $value] alone would discard everything else.
         try {
             $modules = $this->wire('modules');
-            $config = $modules->getConfig($this);
-            if(!is_array($config)) $config = [];
-            $config[$key] = $value;
-            $modules->saveConfig($this, $config);
-        } catch(\Throwable $e) {
-            try {
-                $modules = $this->wire('modules');
-                $config = $modules->getConfig('NativeAnalytics');
-                if(!is_array($config)) $config = [];
-                $config[$key] = $value;
-                $modules->saveConfig('NativeAnalytics', $config);
-            } catch(\Throwable $e2) {
-                $this->wire('log')->save('native-analytics', 'Could not save config value ' . $key . ': ' . $e2->getMessage());
+            $config = $modules->getConfig('NativeAnalytics');
+            if(!is_array($config)) {
+                $this->wire('log')->save('native-analytics', 'Config value ' . $key . ' not saved: stored configuration could not be read.');
+                return;
             }
+            $config[$key] = $value;
+            $modules->saveConfig('NativeAnalytics', $config);
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Could not save config value ' . $key . ': ' . $e->getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Bundled translations
+    // ------------------------------------------------------------------
+
+    /**
+     * Which bundled translation (language code) fits a site language, or ''.
+     * Matches the language name ("de", "de-at", "german") or any of its titles
+     * ("Deutsch", "Slovenščina"), case-insensitively.
+     */
+    public function getBundledLanguageCode($language) {
+        $candidates = [];
+        $name = strtolower(trim((string) $language->name));
+        if($name !== '' && $name !== 'default') {
+            $candidates[] = $name;
+            $candidates[] = (string) preg_replace('/[-_].*$/', '', $name); // de-at, de_ch
+        }
+        try {
+            $title = $language->getUnformatted('title');
+            if(is_object($title) && method_exists($title, 'getLanguageValue')) {
+                foreach($this->wire('languages') as $l) $candidates[] = (string) $title->getLanguageValue($l->id);
+            } else {
+                $candidates[] = (string) $title;
+            }
+        } catch(\Throwable $e) {
+            // title not available: the name alone decides
+        }
+        foreach($candidates as $candidate) {
+            $candidate = function_exists('mb_strtolower') ? mb_strtolower(trim($candidate)) : strtolower(trim($candidate));
+            if($candidate === '') continue;
+            foreach($this->bundledLanguages as $code => $aliases) {
+                if(in_array($candidate, $aliases, true) && is_file(__DIR__ . '/languages/' . $code . '.csv')) return $code;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Install the bundled translations into the site languages they match.
+     *
+     * Runs on admin requests of superusers and does work only when a matching
+     * language has not received the current translation files yet (first
+     * install, module update with new translations, or a language added
+     * later). Only phrases that have no translation yet are filled in, so
+     * anything the site owner translated or changed is kept. The import itself
+     * is ProcessWire's own CSV import, the same one behind "install
+     * translations" in the module information.
+     *
+     * @param bool $force Install again even when already done for this version.
+     * @return array [ language name => number of phrases added ]
+     */
+    public function installBundledTranslations($force = false) {
+        $done = [];
+        $languages = $this->wire('languages');
+        if(!$languages || !class_exists(__NAMESPACE__ . '\\LanguageTranslator')) return $done; // LanguageSupport not installed
+        if(!$force) {
+            if(empty($this->autoInstallTranslations)) return $done;
+            $user = $this->wire('user');
+            if(!$user || !$user->isSuperuser() || $this->wire('config')->ajax) return $done;
+        }
+        $installed = is_array($this->translationsInstalled) ? $this->translationsInstalled : [];
+        $changed = false;
+        foreach($languages as $language) {
+            $code = $this->getBundledLanguageCode($language);
+            if($code === '') continue;
+            $key = (string) $language->id;
+            $mark = $code . ':' . self::TRANSLATIONS_VERSION;
+            if(!$force && isset($installed[$key]) && $installed[$key] === $mark) continue;
+            try {
+                $added = $this->importBundledTranslationFile($language, __DIR__ . '/languages/' . $code . '.csv');
+                $installed[$key] = $mark;
+                $changed = true;
+                $done[(string) $language->name] = $added;
+                if($added > 0) {
+                    $this->message(sprintf(__('NativeAnalytics: translation "%1$s" installed for language "%2$s" (%3$d phrases). Phrases you had already translated were kept.', __FILE__), $code, (string) $language->name, $added));
+                    $this->wire('log')->save('native-analytics', 'Bundled translation ' . $code . ' installed for language ' . $language->name . ': ' . $added . ' phrase(s).');
+                }
+            } catch(\Throwable $e) {
+                $this->wire('log')->save('native-analytics', 'Bundled translation ' . $code . ' could not be installed for language ' . $language->name . ': ' . $e->getMessage());
+            }
+        }
+        if($changed) $this->saveConfigValue('translationsInstalled', $installed);
+        return $done;
+    }
+
+    /**
+     * Import one bundled CSV into a language, skipping phrases that already
+     * have a translation there.
+     *
+     * @return int Number of phrases added.
+     */
+    protected function importBundledTranslationFile($language, $csvFile) {
+        $config = $this->wire('config');
+        $fp = fopen($csvFile, 'r');
+        if(!$fp) throw new WireException((__('Cannot read', __FILE__) . ' ') . basename($csvFile));
+        // Path of this module relative to the installation root, e.g. site/modules/NativeAnalytics/
+        $moduleDir = trim(str_replace('\\', '/', substr(__DIR__, strlen(rtrim((string) $config->paths->root, '/\\')))), '/') . '/';
+        $translator = $this->wire(new LanguageTranslator($language));
+        $existing = [];
+        $rows = [];
+        $n = 0;
+        while(($data = fgetcsv($fp, 8192, ',', '"', '\\')) !== false) {
+            if(++$n === 1 || count($data) < 5) continue; // header: en,<code>,description,file,hash
+            list($original, $translated, , $file, $hash) = $data;
+            if($original === '' || $translated === '' || !preg_match('/^[a-f0-9]{32}$/', $hash)) continue;
+            $file = $moduleDir . basename($file);
+            if(!is_file($config->paths->root . $file)) continue;
+            if(!isset($existing[$file])) {
+                $translations = $translator->getTranslations($translator->filenameToTextdomain($file));
+                $existing[$file] = is_array($translations) ? $translations : [];
+            }
+            if(isset($existing[$file][$hash]['text']) && (string) $existing[$file][$hash]['text'] !== '') continue; // keep what is there
+            $rows[] = [$original, $translated, '', $file, $hash];
+        }
+        fclose($fp);
+        if(!$rows) return 0;
+
+        $tmpDir = $config->paths->cache . 'NativeAnalytics/';
+        if(!is_dir($tmpDir) && !wireMkdir($tmpDir, true)) throw new WireException(__('Cache folder is not writable', __FILE__));
+        $tmpFile = $tmpDir . 'translations-' . (int) $language->id . '.csv';
+        $out = fopen($tmpFile, 'w');
+        if(!$out) throw new WireException(__('Cache folder is not writable', __FILE__));
+        fputcsv($out, ['en', 'translation', 'description', 'file', 'hash'], ',', '"', '\\');
+        foreach($rows as $row) fputcsv($out, $row, ',', '"', '\\');
+        fclose($out);
+        try {
+            $process = $this->wire('modules')->getModule('ProcessLanguage', ['noInit' => true]);
+            if(!$process || !method_exists($process, '___processCSV')) throw new WireException(__('ProcessLanguage is not available', __FILE__));
+            $process->processCSV($tmpFile, $language, ['quiet' => true]);
+        } finally {
+            if(is_file($tmpFile)) @unlink($tmpFile);
+        }
+        return count($rows);
+    }
+
+    // ------------------------------------------------------------------
+    // Settings backup
+    // ------------------------------------------------------------------
+
+    const SETTINGS_BACKUP_CACHE = 'NativeAnalytics.settingsBackup';
+
+    /** Stored keys that are bookkeeping, not choices made by the site owner. */
+    protected $runtimeConfigKeys = [
+        'schemaCheckedVersion', 'schemaBackfillPending', 'lastPurgeAt', 'lastOptimizeAt',
+        'monthlyReportLastSentPeriod', 'settingsRepairVersion', 'dataRepairVersion',
+        'hashSaltAuto', 'lastAggregatedDay', 'lastCronRunAt',
+        'cloudflareRanges', 'cloudflareRangesCheckedAt', 'translationsInstalled',
+    ];
+
+    protected function configHasUserSettings($config) {
+        if(!is_array($config)) return false;
+        foreach($config as $key => $value) {
+            if(!in_array($key, $this->runtimeConfigKeys, true)) return true;
+        }
+        return false;
+    }
+
+    protected function getSettingsBackup() {
+        try {
+            $backup = $this->wire('cache')->get(self::SETTINGS_BACKUP_CACHE);
+        } catch(\Throwable $e) {
+            $backup = null;
+        }
+        return is_array($backup) && $this->configHasUserSettings($backup) ? $backup : [];
+    }
+
+    /**
+     * Keep a copy of the module settings outside the module configuration and
+     * put it back if the configuration is ever found without any settings.
+     *
+     * The copy lives in ProcessWire's cache table (no expiry), so it survives
+     * module upgrades and an uninstall/reinstall. Runs on admin requests of
+     * superusers only: one cache read, and a write only when settings changed.
+     */
+    protected function syncSettingsBackup() {
+        $user = $this->wire('user');
+        if(!$user || !$user->isSuperuser() || $this->wire('config')->ajax) return;
+        try {
+            $modules = $this->wire('modules');
+            $config = $modules->getConfig('NativeAnalytics');
+            if(!is_array($config)) return;
+            $backup = $this->getSettingsBackup();
+
+            if(!$this->configHasUserSettings($config)) {
+                if(!$backup) return;
+                // Bookkeeping values currently stored are newer than the copy.
+                $restored = array_replace($backup, $config);
+                $modules->saveConfig('NativeAnalytics', $restored);
+                foreach($restored as $key => $value) $this->set($key, $value);
+                $this->applyDefaults();
+                $this->warning(__('NativeAnalytics: the module settings were found empty and have been restored from the automatic backup. Please check them once in the module settings.', __FILE__));
+                $this->wire('log')->save('native-analytics', 'Module settings were empty; restored ' . count($backup) . ' value(s) from the settings backup.');
+                return;
+            }
+
+            if($backup != $config) {
+                $this->wire('cache')->save(self::SETTINGS_BACKUP_CACHE, $config, WireCache::expireNever);
+            }
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Settings backup failed: ' . $e->getMessage());
         }
     }
 
@@ -4013,16 +5091,33 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $db->exec("DELETE FROM `" . self::SESSIONS_TABLE . "`");
         $db->exec("DELETE FROM `" . self::ATTRIBUTION_TABLE . "`");
         $db->exec("DELETE FROM `" . self::DAILY_TABLE . "`");
+        $db->exec("DELETE FROM `" . self::TOTALS_TABLE . "`");
+        $db->exec("DELETE FROM `" . self::DIMS_TABLE . "`");
         $db->exec("DELETE FROM `" . self::HITS_TABLE . "`");
+        $this->oldestRawHitDay = null;
+        $this->aggregateBoundaryDay = null;
     }
 
     public function getSummary($days = 30, array $filters = []) {
-        $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["status_code <> 404"]);
-        $sql = "SELECT COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
-                FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']}";
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        return $stmt->fetch(\PDO::FETCH_ASSOC) ?: ['views' => 0, 'uniques' => 0, 'sessions' => 0];
+        $split = $this->splitRangeForAggregates($this->getDateRangeForDays($days), $filters);
+        $out = ['views' => 0, 'uniques' => 0, 'sessions' => 0];
+        if($split['raw']) {
+            $where = $this->buildWhere($filters, $split['raw'], ["status_code <> 404"]);
+            $sql = "SELECT COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                    FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']}";
+            $stmt = $this->wire('database')->prepare($sql);
+            $stmt->execute($where['params']);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
+            foreach($out as $key => $v) $out[$key] = (int) ($row[$key] ?? 0);
+        }
+        // Days older than the raw-hit retention come from the daily aggregates
+        // (uniques and sessions of those days are added up per day).
+        if($split['agg']) {
+            foreach($this->getAggregatedDailyTotals($split['agg']['start_date'], $split['agg']['end_date'], $filters) as $row) {
+                foreach($out as $key => $v) $out[$key] += (int) $row[$key];
+            }
+        }
+        return $out;
     }
 
     public function get404Summary($days = 30) {
@@ -4127,17 +5222,22 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function getDailySeries($days = 30, array $filters = []) {
         $range = $this->getDateRangeForDays($days);
-        $where = $this->buildWhere($filters, $range, ["status_code <> 404"]);
-        $sql = "SELECT created_date AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
-                FROM `" . self::HITS_TABLE . "`
-                WHERE {$where['sql']}
-                GROUP BY created_date
-                ORDER BY created_date ASC";
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        $split = $this->splitRangeForAggregates($range, $filters);
         $indexed = [];
-        foreach($rows as $row) $indexed[$row['day']] = $row;
+        if($split['agg']) {
+            $indexed = $this->getAggregatedDailyTotals($split['agg']['start_date'], $split['agg']['end_date'], $filters);
+        }
+        if($split['raw']) {
+            $where = $this->buildWhere($filters, $split['raw'], ["status_code <> 404"]);
+            $sql = "SELECT created_date AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                    FROM `" . self::HITS_TABLE . "`
+                    WHERE {$where['sql']}
+                    GROUP BY created_date
+                    ORDER BY created_date ASC";
+            $stmt = $this->wire('database')->prepare($sql);
+            $stmt->execute($where['params']);
+            foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) $indexed[$row['day']] = $row;
+        }
 
         $series = [];
         $cursor = strtotime($range['start_date']);
@@ -4147,7 +5247,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $series[] = [
                 'day' => $day,
                 'label' => $this->formatDisplayDate($cursor),
-                'time_label' => 'All day',
+                'time_label' => __('All day', __FILE__),
                 'views' => isset($indexed[$day]) ? (int) $indexed[$day]['views'] : 0,
                 'uniques' => isset($indexed[$day]) ? (int) $indexed[$day]['uniques'] : 0,
                 'sessions' => isset($indexed[$day]) ? (int) $indexed[$day]['sessions'] : 0,
@@ -4224,21 +5324,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
      * sessions rather than only landing hits.
      */
     public function getTopChannels($days = 30, $limit = 12, array $filters = []) {
-        $range = $this->getDateRangeForDays($days);
-        $params = [':start' => $range['start'], ':end' => $range['end']];
-        $botClause = empty($filters['include_bots']) ? ' AND is_bot = 0' : '';
-        $sql = "SELECT channel AS label,
-                    COUNT(*) AS sessions,
-                    COUNT(DISTINCT visitor_hash) AS uniques
-                FROM `" . self::ATTRIBUTION_TABLE . "`
-                WHERE created_at >= :start AND created_at <= :end" . $botClause . "
-                GROUP BY channel
-                ORDER BY sessions DESC, uniques DESC
-                LIMIT " . (int) $limit;
         try {
-            $stmt = $this->wire('database')->prepare($sql);
-            $stmt->execute($params);
-            return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+            return $this->getDimensionRanking('channel', 'label', $days, $limit, $filters, [], 'sessions');
         } catch(\Throwable $e) {
             $this->wire('log')->save('native-analytics', 'getTopChannels failed: ' . $e->getMessage());
             return [];
@@ -4486,17 +5573,58 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     public function getTopPages($days = 30, $limit = 15, array $filters = []) {
-        $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["status_code != 404"]);
-        $sql = "SELECT MAX(page_id) AS page_id, MAX(page_title) AS page_title, MAX(template) AS template, MAX(path) AS path,
-                       COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
-                FROM `" . self::HITS_TABLE . "`
-                WHERE {$where['sql']}
-                GROUP BY CASE WHEN page_id > 0 THEN CONCAT('page:', page_id) ELSE CONCAT('path:', path_hash) END
-                ORDER BY views DESC, uniques DESC
-                LIMIT " . (int) $limit;
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        $limit = max(1, (int) $limit);
+        $split = $this->splitRangeForAggregates($this->getDateRangeForDays($days), $filters);
+        // When both sources contribute, read more rows from each so the merged
+        // ranking is right, then cut to $limit.
+        $fetch = ($split['raw'] && $split['agg']) ? min(2000, $limit * 4) : $limit;
+        $group = "GROUP BY CASE WHEN page_id > 0 THEN CONCAT('page:', page_id) ELSE CONCAT('path:', path_hash) END";
+        $merged = [];
+        $collect = function(array $rows) use (&$merged) {
+            foreach($rows as $row) {
+                $key = (int) $row['page_id'] > 0 ? 'page:' . (int) $row['page_id'] : 'path:' . (string) $row['path_hash'];
+                unset($row['path_hash']);
+                if(isset($merged[$key])) {
+                    foreach(['views', 'uniques', 'sessions'] as $metric) $merged[$key][$metric] = (int) $merged[$key][$metric] + (int) $row[$metric];
+                } else {
+                    $merged[$key] = $row;
+                }
+            }
+        };
+        if($split['raw']) {
+            $where = $this->buildWhere($filters, $split['raw'], ["status_code != 404"]);
+            $sql = "SELECT MAX(page_id) AS page_id, MAX(page_title) AS page_title, MAX(template) AS template, MAX(path) AS path, MAX(path_hash) AS path_hash,
+                           COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                    FROM `" . self::HITS_TABLE . "`
+                    WHERE {$where['sql']}
+                    {$group}
+                    ORDER BY views DESC, uniques DESC
+                    LIMIT " . (int) $fetch;
+            $stmt = $this->wire('database')->prepare($sql);
+            $stmt->execute($where['params']);
+            $collect($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: []);
+        }
+        if($split['agg']) {
+            $where = "`day` >= :s AND `day` <= :e AND `template` <> '404'";
+            $params = [':s' => $split['agg']['start_date'], ':e' => $split['agg']['end_date']];
+            if(!empty($filters['page_id'])) { $where .= ' AND `page_id` = :p'; $params[':p'] = (int) $filters['page_id']; }
+            if(!empty($filters['template'])) { $where .= ' AND `template` = :t'; $params[':t'] = (string) $filters['template']; }
+            $sql = "SELECT MAX(page_id) AS page_id, MAX(page_title) AS page_title, MAX(template) AS template, MAX(path) AS path, MAX(path_hash) AS path_hash,
+                           SUM(views) AS views, SUM(uniques) AS uniques, SUM(sessions) AS sessions
+                    FROM `" . self::DAILY_TABLE . "`
+                    WHERE {$where}
+                    {$group}
+                    ORDER BY views DESC, uniques DESC
+                    LIMIT " . (int) $fetch;
+            $stmt = $this->wire('database')->prepare($sql);
+            $stmt->execute($params);
+            $collect($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: []);
+        }
+        $rows = array_values($merged);
+        usort($rows, function($a, $b) {
+            return ((int) $b['views'] <=> (int) $a['views']) ?: ((int) $b['uniques'] <=> (int) $a['uniques']);
+        });
+        $rows = array_slice($rows, 0, $limit);
         foreach($rows as &$row) $row = $this->normalizeAnalyticsRowForDisplay($row);
         unset($row);
         return $rows;
@@ -4652,33 +5780,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     public function getTopReferrers($days = 30, $limit = 10, array $filters = []) {
-        $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["referrer_host != ''"]);
-        $sql = "SELECT referrer_host, COUNT(*) AS views
-                FROM `" . self::HITS_TABLE . "`
-                WHERE {$where['sql']}
-                GROUP BY referrer_host
-                ORDER BY views DESC
-                LIMIT " . (int) $limit;
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        // Internal navigation is not a referrer.
+        return $this->getDimensionRanking('referrer_host', 'referrer_host', $days, $limit, $filters, $this->getInternalHosts());
     }
 
     public function getTopSearchTerms($days = 30, $limit = 10, array $filters = []) {
-        $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["search_term != ''"]);
-        $sql = "SELECT search_term, COUNT(*) AS views
-                FROM `" . self::HITS_TABLE . "`
-                WHERE {$where['sql']}
-                GROUP BY search_term
-                ORDER BY views DESC
-                LIMIT " . (int) $limit;
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
+        return $this->getDimensionRanking('search_term', 'search_term', $days, $limit, $filters);
     }
 
     public function getBreakdown($field, $days = 30, $limit = 10, array $filters = []) {
         if(!in_array($field, ['browser', 'device_type', 'os', 'template'], true)) return [];
+        if($field !== 'template') return $this->getDimensionRanking($field, 'label', $days, $limit, $filters);
         $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["{$field} != ''"]);
         $sql = "SELECT {$field} AS label, COUNT(*) AS views
                 FROM `" . self::HITS_TABLE . "`
@@ -4844,11 +5956,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
      */
     public function getBotReasonLabels() {
         return [
-            'ua_fleet' => 'Proxy fleet (one user agent, many IPs)',
-            'ip_excessive' => 'Too many sessions from one IP',
-            'scanner_404' => '404 scanner',
-            'honeypot' => 'Form honeypot',
-            '' => 'Other',
+            'ua_fleet' => __('Proxy fleet (one user agent, many IPs)', __FILE__),
+            'ip_excessive' => __('Too many sessions from one IP', __FILE__),
+            'scanner_404' => __('404 scanner', __FILE__),
+            'honeypot' => __('Form honeypot', __FILE__),
+            '' => __('Other', __FILE__),
         ];
     }
 
@@ -4907,9 +6019,19 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return $this->getSummary($days, ['page_id' => $pageId]);
     }
 
+    /**
+     * Event reports read the daily aggregates in High traffic mode, and for any
+     * range that starts before the raw events still kept (otherwise the older
+     * part of e.g. a 365-day range would show as zero).
+     */
+    protected function useEventAggregates(array $range) {
+        if(!empty($this->highTrafficMode)) return true;
+        return (string) $range['start_date'] <= $this->getRawEventsCutoffDay();
+    }
+
     public function getEventSummary($days = 30, array $filters = [], $group = '') {
         $range = $this->getDateRangeForDays($days);
-        if(!empty($this->highTrafficMode)) {
+        if($this->useEventAggregates($range)) {
             $where = $this->buildEventDailyWhere($filters, $range, $group);
             $sql = "SELECT COALESCE(SUM(events),0) AS events, COALESCE(SUM(uniques),0) AS uniques, COALESCE(SUM(sessions),0) AS sessions
                     FROM `" . self::EVENT_DAILY_TABLE . "` WHERE {$where['sql']}";
@@ -4927,7 +6049,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function getTopEvents($days = 30, $limit = 15, array $filters = [], $group = '') {
         $range = $this->getDateRangeForDays($days);
-        if(!empty($this->highTrafficMode)) {
+        if($this->useEventAggregates($range)) {
             $where = $this->buildEventDailyWhere($filters, $range, $group);
             $sql = "SELECT event_group, event_name, event_label, event_target,
                            COALESCE(SUM(events),0) AS events, COALESCE(SUM(uniques),0) AS uniques, COALESCE(SUM(sessions),0) AS sessions
@@ -4955,7 +6077,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function getTopEventTargets($days = 30, $limit = 15, array $filters = [], $group = '') {
         $range = $this->getDateRangeForDays($days);
-        if(!empty($this->highTrafficMode)) {
+        if($this->useEventAggregates($range)) {
             $where = $this->buildEventDailyWhere($filters, $range, $group, ["event_target != ''"]);
             $sql = "SELECT event_group, event_target, COALESCE(SUM(events),0) AS events, COALESCE(SUM(sessions),0) AS sessions
                     FROM `" . self::EVENT_DAILY_TABLE . "`
@@ -4981,7 +6103,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function getEventDailySeries($days = 30, array $filters = [], $group = '') {
         $range = $this->getDateRangeForDays($days);
-        if(!empty($this->highTrafficMode)) {
+        if($this->useEventAggregates($range)) {
             $where = $this->buildEventDailyWhere($filters, $range, $group);
             $sql = "SELECT day, COALESCE(SUM(events),0) AS views, COALESCE(SUM(uniques),0) AS uniques, COALESCE(SUM(sessions),0) AS sessions
                     FROM `" . self::EVENT_DAILY_TABLE . "`
@@ -5010,7 +6132,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $series[] = [
                 'day' => $day,
                 'label' => $this->formatDisplayDate($cursor),
-                'time_label' => 'All day',
+                'time_label' => __('All day', __FILE__),
                 'views' => isset($indexed[$day]) ? (int) $indexed[$day]['views'] : 0,
                 'uniques' => isset($indexed[$day]) ? (int) $indexed[$day]['uniques'] : 0,
                 'sessions' => isset($indexed[$day]) ? (int) $indexed[$day]['sessions'] : 0,
@@ -5378,13 +6500,16 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
 
         if($host !== '') {
-            $searchEngines = ['google.', 'bing.', 'duckduckgo.', 'yahoo.', 'yandex.', 'baidu.', 'ecosia.', 'brave.', 'startpage.', 'qwant.', 'ask.'];
+            // A referrer from this site itself (a link opened in a new tab starts
+            // a new session) is not an acquisition source.
+            if($this->isInternalHost($host)) return 'Direct';
+            $searchEngines = ['google.', 'bing.', 'duckduckgo.', 'yahoo.', 'yandex.', 'baidu.', 'ecosia.', 'brave.', 'startpage.', 'qwant.', 'ask.', 'seznam.', 'najdi.'];
             foreach($searchEngines as $needle) {
-                if(strpos($host, $needle) !== false) return 'Organic Search';
+                if($this->hostMatches($host, $needle)) return 'Organic Search';
             }
-            $social = ['facebook.', 'fb.', 'instagram.', 'l.instagram.', 't.co', 'twitter.', 'x.com', 'linkedin.', 'lnkd.in', 'youtube.', 'youtu.be', 'reddit.', 'pinterest.', 'tiktok.', 'mastodon.', 'threads.', 'whatsapp.', 'telegram.', 't.me'];
+            $social = ['facebook.', 'fb.com', 'fb.me', 'instagram.', 't.co', 'twitter.', 'x.com', 'linkedin.', 'lnkd.in', 'youtube.', 'youtu.be', 'reddit.', 'pinterest.', 'tiktok.', 'mastodon.', 'threads.', 'whatsapp.', 'telegram.', 't.me', 'bsky.app'];
             foreach($social as $needle) {
-                if(strpos($host, $needle) !== false) return 'Social';
+                if($this->hostMatches($host, $needle)) return 'Social';
             }
             return 'Referral';
         }
@@ -5392,6 +6517,52 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return 'Direct';
     }
 
+
+    /**
+     * Match a host against a domain needle on label boundaries.
+     *  - "google." matches google.com, www.google.si, news.google.co.uk
+     *  - "x.com" matches x.com and any subdomain of it
+     * Plain substring matching classified e.g. dropbox.com ("x.com") or
+     * playlist.com ("t.co") as Social.
+     */
+    protected function hostMatches($host, $needle) {
+        $host = strtolower(rtrim((string) $host, '.'));
+        $needle = strtolower((string) $needle);
+        if($host === '' || $needle === '') return false;
+        if(substr($needle, -1) === '.') {
+            return (bool) preg_match('/(?:^|\.)' . preg_quote($needle, '/') . '/', $host);
+        }
+        return $host === $needle || substr($host, -strlen($needle) - 1) === '.' . $needle;
+    }
+
+    /**
+     * Hosts of this site (config httpHosts + current request host), lowercase,
+     * without port, each with and without a leading "www.".
+     */
+    public function getInternalHosts() {
+        static $hosts = null;
+        if($hosts !== null) return $hosts;
+        $raw = [];
+        $config = $this->wire('config');
+        if(is_array($config->httpHosts)) $raw = array_merge($raw, $config->httpHosts);
+        if(!empty($config->httpHost)) $raw[] = (string) $config->httpHost;
+        if(!empty($_SERVER['HTTP_HOST'])) $raw[] = (string) $_SERVER['HTTP_HOST'];
+        $hosts = [];
+        foreach($raw as $h) {
+            $h = strtolower(trim((string) $h));
+            $h = preg_replace('/:\d+$/', '', $h);
+            if($h === '' || !preg_match('/^[a-z0-9.\-]+$/', $h)) continue;
+            $bare = strpos($h, 'www.') === 0 ? substr($h, 4) : $h;
+            $hosts[$bare] = true;
+            $hosts['www.' . $bare] = true;
+        }
+        return $hosts = array_keys($hosts);
+    }
+
+    protected function isInternalHost($host) {
+        $host = strtolower(trim((string) $host));
+        return $host !== '' && in_array($host, $this->getInternalHosts(), true);
+    }
 
     public function getGoals($includeInactive = false) {
         $sql = "SELECT * FROM `" . self::GOALS_TABLE . "`" . ($includeInactive ? '' : ' WHERE `active` = 1') . " ORDER BY `active` DESC, `title` ASC, `id` ASC";
@@ -5502,11 +6673,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
         if((string) ($goal['event_label_contains'] ?? '') !== '') {
             $clauses[] = 'event_label LIKE :goal_event_label';
-            $params[':goal_event_label'] = '%' . (string) $goal['event_label_contains'] . '%';
+            $params[':goal_event_label'] = '%' . pwna_escape_like_term((string) $goal['event_label_contains']) . '%';
         }
         if((string) ($goal['event_target_contains'] ?? '') !== '') {
             $clauses[] = 'event_target LIKE :goal_event_target';
-            $params[':goal_event_target'] = '%' . (string) $goal['event_target_contains'] . '%';
+            $params[':goal_event_target'] = '%' . pwna_escape_like_term((string) $goal['event_target_contains']) . '%';
         }
         $sql = "SELECT COUNT(*) AS conversions, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
                 FROM `" . self::EVENTS_TABLE . "` WHERE " . implode(' AND ', $clauses);
@@ -5521,7 +6692,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $clauses = [$where['sql']];
         if((string) ($goal['path_contains'] ?? '') !== '') {
             $clauses[] = 'path LIKE :goal_path';
-            $params[':goal_path'] = '%' . (string) $goal['path_contains'] . '%';
+            $params[':goal_path'] = '%' . pwna_escape_like_term((string) $goal['path_contains']) . '%';
         }
         $sql = "SELECT COUNT(*) AS conversions, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
                 FROM `" . self::HITS_TABLE . "` WHERE " . implode(' AND ', $clauses);
@@ -5564,7 +6735,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $series[] = [
                 'day' => $day,
                 'label' => $this->formatDisplayDate($cursor),
-                'time_label' => 'All day',
+                'time_label' => __('All day', __FILE__),
                 'views' => $conversions,
                 'uniques' => $uniques,
                 'sessions' => $sessions,
@@ -5640,14 +6811,20 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $html = [];
         foreach($chartIds as $id) {
             if($id === 'daily') {
-                $html[$id] = $this->renderLineChart($this->getDailySeries($rangeSpec, $filters), 'views', 'Traffic trend by day', [], 'daily');
+                $html[$id] = $this->renderLineChart($this->getDailySeries($rangeSpec, $filters), 'views', __('Traffic trend by day', __FILE__), [], 'daily');
             } elseif($id === 'hourly') {
                 $endDay = is_array($rangeSpec) ? (string) ($rangeSpec['end_date'] ?? date('Y-m-d')) : date('Y-m-d');
-                $html[$id] = $this->renderLineChart($this->getHourlySeries($endDay, $filters), 'views', 'Traffic by hour for selected day', [], 'hourly');
+                $html[$id] = $this->renderLineChart($this->getHourlySeries($endDay, $filters), 'views', __('Traffic by hour for selected day', __FILE__), [], 'hourly');
             } elseif($id === 'events') {
-                $html[$id] = $this->renderLineChart($this->getEventDailySeries($rangeSpec, $filters), 'views', 'Tracked actions by day', ['views' => 'Events', 'uniques' => 'Uniques', 'sessions' => 'Sessions'], 'events');
+                $html[$id] = $this->renderLineChart($this->getEventDailySeries($rangeSpec, $filters), 'views', __('Tracked actions by day', __FILE__), ['views' =>
+                    __('Events', __FILE__), 'uniques' =>
+                    __('Uniques', __FILE__), 'sessions' =>
+                    __('Sessions', __FILE__)], 'events');
             } elseif($id === 'goals') {
-                $html[$id] = $this->renderLineChart($this->getGoalDailySeries($rangeSpec, $filters), 'views', 'Goal conversions by day', ['views' => 'Conversions', 'uniques' => 'Uniques', 'sessions' => 'Sessions'], 'goals');
+                $html[$id] = $this->renderLineChart($this->getGoalDailySeries($rangeSpec, $filters), 'views', __('Goal conversions by day', __FILE__), ['views' =>
+                    __('Conversions', __FILE__), 'uniques' =>
+                    __('Uniques', __FILE__), 'sessions' =>
+                    __('Sessions', __FILE__)], 'goals');
             }
         }
         return $html;
@@ -5666,17 +6843,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $issues = [];
         $warnings = [];
 
-        if(empty($this->trackingEnabled)) $issues[] = 'Tracking is disabled.';
-        if(!in_array($rawMode, ['js_first', 'js_only', 'both', 'server_only'], true)) $issues[] = 'The persisted tracking mode is missing or invalid; save the module settings again.';
-        if(!in_array($rawStorage, ['cookie', 'cookieless'], true)) $issues[] = 'The persisted storage mode is missing or invalid; save the module settings again.';
-        if((int) ($health['hits_count'] ?? -1) < 0) $issues[] = 'The raw hits table cannot be read.';
-        if((int) ($health['sessions_count'] ?? -1) < 0) $issues[] = 'The realtime sessions table cannot be read.';
-        if(!empty($this->requireConsent) && trim((string) $this->consentCookieName) === '') $issues[] = 'Consent is required but no consent cookie name is configured.';
-        if(($mode === 'js_first' || $mode === 'js_only') && !is_file(__DIR__ . '/assets/tracker.js')) $issues[] = 'Browser tracker asset is missing.';
-        if((int) ($health['hits_count'] ?? 0) === 0 && !empty($this->trackingEnabled)) $warnings[] = 'No pageviews have been stored yet.';
-        if($this->isRoleExcluded()) $warnings[] = 'Your current logged-in role is excluded from tracking; this is normal for administrators.';
-        if(!empty($this->respectDnt)) $warnings[] = 'Visitors sending Global Privacy Control / Do Not Track are not tracked, as configured.';
-        if(!empty($this->requireConsent)) $warnings[] = 'Tracking waits for the configured consent cookie.';
+        if(empty($this->trackingEnabled)) $issues[] = __('Tracking is disabled.', __FILE__);
+        if(!in_array($rawMode, ['js_first', 'js_only', 'both', 'server_only'], true)) $issues[] = __('The persisted tracking mode is missing or invalid; save the module settings again.', __FILE__);
+        if(!in_array($rawStorage, ['cookie', 'cookieless'], true)) $issues[] = __('The persisted storage mode is missing or invalid; save the module settings again.', __FILE__);
+        if((int) ($health['hits_count'] ?? -1) < 0) $issues[] = __('The raw hits table cannot be read.', __FILE__);
+        if((int) ($health['sessions_count'] ?? -1) < 0) $issues[] = __('The realtime sessions table cannot be read.', __FILE__);
+        if(!empty($this->requireConsent) && trim((string) $this->consentCookieName) === '') $issues[] = __('Consent is required but no consent cookie name is configured.', __FILE__);
+        if(($mode === 'js_first' || $mode === 'js_only') && !is_file(__DIR__ . '/assets/tracker.js')) $issues[] = __('Browser tracker asset is missing.', __FILE__);
+        if((int) ($health['hits_count'] ?? 0) === 0 && !empty($this->trackingEnabled)) $warnings[] = __('No pageviews have been stored yet.', __FILE__);
+        if($this->isRoleExcluded()) $warnings[] = __('Your current logged-in role is excluded from tracking; this is normal for administrators.', __FILE__);
+        if(!empty($this->respectDnt)) $warnings[] = __('Visitors sending Global Privacy Control / Do Not Track are not tracked, as configured.', __FILE__);
+        if(!empty($this->requireConsent)) $warnings[] = __('Tracking waits for the configured consent cookie.', __FILE__);
 
         return [
             'ok' => empty($issues),
@@ -5704,7 +6881,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $level = (string) ($result['level'] ?? (!empty($result['ok']) ? 'success' : 'error'));
         if(!in_array($level, ['success', 'warning', 'error'], true)) $level = 'error';
         $ok = !empty($result['ok']);
-        $title = $level === 'warning' ? 'Tracking test passed with a warning' : ($ok ? 'Tracking test passed' : 'Tracking test failed');
+        $title = $level === 'warning' ? __('Tracking test passed with a warning', __FILE__) : ($ok ?
+            __('Tracking test passed', __FILE__) :
+            __('Tracking test failed', __FILE__));
         $icon = $level === 'warning' ? 'fa-exclamation-triangle' : ($ok ? 'fa-check-circle' : 'fa-times-circle');
         $message = trim((string) ($result['message'] ?? ''));
         $checks = is_array($result['checks'] ?? null) ? $result['checks'] : [];
@@ -5714,7 +6893,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             if(!is_array($check)) continue;
             $status = (string) ($check['status'] ?? 'info');
             if(!in_array($status, ['success', 'warning', 'error', 'info'], true)) $status = 'info';
-            $label = $sanitizer->entities((string) ($check['label'] ?? 'Check'));
+            $label = $sanitizer->entities((string) ($check['label'] ?? __('Check', __FILE__)));
             $detail = $sanitizer->entities((string) ($check['detail'] ?? ''));
             $checkIcon = $status === 'success' ? 'fa-check' : ($status === 'warning' ? 'fa-exclamation-triangle' : ($status === 'error' ? 'fa-times' : 'fa-info-circle'));
             $checksHtml .= '<div class="pwna-diag-check pwna-diag-check--' . $status . '"><span class="pwna-diag-check-icon"><i class="fa ' . $checkIcon . '"></i></span><div><strong>' . $label . '</strong>' . ($detail !== '' ? '<div>' . $detail . '</div>' : '') . '</div></div>';
@@ -5726,20 +6905,21 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // lost again.
         $html = '<div class="pwna-diag-result-fallback" data-pwna-diag-fallback data-level="' . $level . '">'
             . '<div class="pwna-diag-fallback-title"><i class="fa ' . $icon . '"></i> <strong>' . $sanitizer->entities($title) . '</strong></div>'
-            . '<p>Diagnostic completed. If the result dialog did not open automatically, <button type="button" class="pwna-diag-text-button" data-pwna-diag-open>open the result</button>.</p>'
+            . ('<p>' . __('Diagnostic completed. If the result dialog did not open automatically,', __FILE__) . ' <button type="button" class="pwna-diag-text-button" data-pwna-diag-open>' .
+                __('open the result', __FILE__) . '</button>.</p>')
             . '</div>'
             . '<dialog id="pwna-diagnostic-dialog" class="pwna-diag-dialog" data-level="' . $level . '" aria-labelledby="pwna-diag-title">'
             . '<div class="pwna-diag-dialog-inner">'
             . '<button type="button" class="pwna-diag-close" data-pwna-diag-close aria-label="Close"><i class="fa fa-times"></i></button>'
-            . '<div class="pwna-diag-heading"><span class="pwna-diag-heading-icon"><i class="fa ' . $icon . '"></i></span><div><div class="pwna-diag-kicker">NativeAnalytics diagnostics</div><h2 id="pwna-diag-title">' . $sanitizer->entities($title) . '</h2></div></div>'
+            . '<div class="pwna-diag-heading"><span class="pwna-diag-heading-icon"><i class="fa ' . $icon . ('"></i></span><div><div class="pwna-diag-kicker">' . __('NativeAnalytics diagnostics', __FILE__) . '</div><h2 id="pwna-diag-title">') . $sanitizer->entities($title) . '</h2></div></div>'
             . ($checksHtml !== '' ? '<div class="pwna-diag-checks">' . $checksHtml . '</div>' : '')
             . ($message !== '' ? '<p class="pwna-diag-summary">' . $sanitizer->entities($message) . '</p>' : '')
-            . '<div class="pwna-diag-actions"><button type="button" class="ui-button ui-priority-primary pwna-diag-button" data-pwna-diag-close>Close</button></div>'
+            . ('<div class="pwna-diag-actions"><button type="button" class="pwna-diag-button" data-pwna-diag-close>' . __('Close', __FILE__) . '</button></div>')
             . '</div></dialog>';
 
         $html .= '<style>'
             . '.pwna-diag-result-fallback{box-sizing:border-box;margin:16px 0 0;padding:12px 14px;border:1px solid rgba(127,127,127,.28);border-left:4px solid #2e7d32;border-radius:4px;background:rgba(127,127,127,.06)}.pwna-diag-result-fallback[data-level=warning]{border-left-color:#b26a00}.pwna-diag-result-fallback[data-level=error]{border-left-color:#b42318}.pwna-diag-result-fallback p{margin:.35em 0 0}.pwna-diag-text-button{font:inherit;color:inherit;text-decoration:underline;border:0;background:none;padding:0;cursor:pointer}'
-            . '.pwna-diag-dialog{box-sizing:border-box;width:min(680px,calc(100vw - 32px));max-width:680px;max-height:calc(100vh - 32px);margin:auto;padding:0;border:0;border-radius:10px;background:#fff;color:#222;box-shadow:0 20px 70px rgba(0,0,0,.4);overflow:auto}.pwna-diag-dialog::backdrop{background:rgba(0,0,0,.58)}.pwna-diag-dialog-inner{position:relative;box-sizing:border-box;padding:28px}.pwna-diag-close{position:absolute;right:12px;top:12px;border:0;background:transparent;color:inherit;opacity:.65;font-size:18px;cursor:pointer;padding:8px}.pwna-diag-close:hover{opacity:1}.pwna-diag-heading{display:flex;gap:14px;align-items:center;padding-right:34px;margin-bottom:22px}.pwna-diag-heading-icon{font-size:32px}.pwna-diag-dialog[data-level=success] .pwna-diag-heading-icon,.pwna-diag-check--success .pwna-diag-check-icon{color:#2e7d32}.pwna-diag-dialog[data-level=warning] .pwna-diag-heading-icon,.pwna-diag-check--warning .pwna-diag-check-icon{color:#b26a00}.pwna-diag-dialog[data-level=error] .pwna-diag-heading-icon,.pwna-diag-check--error .pwna-diag-check-icon{color:#b42318}.pwna-diag-kicker{text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700;opacity:.6}.pwna-diag-heading h2{margin:2px 0 0;font-size:22px;color:inherit}.pwna-diag-checks{border:1px solid rgba(127,127,127,.25);border-radius:8px;overflow:hidden}.pwna-diag-check{display:flex;gap:12px;padding:13px 15px;border-bottom:1px solid rgba(127,127,127,.18)}.pwna-diag-check:last-child{border-bottom:0}.pwna-diag-check-icon{width:20px;text-align:center;flex:0 0 20px}.pwna-diag-check div div{font-size:13px;opacity:.75;margin-top:2px}.pwna-diag-summary{margin:18px 0 0;line-height:1.55}.pwna-diag-actions{display:flex;justify-content:flex-end;margin-top:22px}.pwna-diag-button{cursor:pointer}@media(prefers-color-scheme:dark){.pwna-diag-dialog{background:#222;color:#f5f5f5}}@media(max-width:600px){.pwna-diag-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}.pwna-diag-dialog-inner{padding:22px 18px}.pwna-diag-heading h2{font-size:19px}}'
+            . '.pwna-diag-dialog{box-sizing:border-box;width:min(680px,calc(100vw - 32px));max-width:680px;max-height:calc(100vh - 32px);margin:auto;padding:0;border:1px solid rgba(127,127,127,.3);border-radius:10px;background:Canvas;background:var(--pw-blocks-background,Canvas);color:CanvasText;color:var(--pw-text-color,CanvasText);box-shadow:0 20px 70px rgba(0,0,0,.4);overflow:auto}.pwna-diag-dialog::backdrop{background:rgba(0,0,0,.58)}.pwna-diag-dialog-inner{position:relative;box-sizing:border-box;padding:28px}.pwna-diag-close{position:absolute;right:12px;top:12px;border:0;background:transparent;color:inherit;opacity:.65;font-size:18px;cursor:pointer;padding:8px}.pwna-diag-close:hover{opacity:1}.pwna-diag-heading{display:flex;gap:14px;align-items:center;padding-right:34px;margin-bottom:22px}.pwna-diag-heading-icon{font-size:32px}.pwna-diag-dialog[data-level=success] .pwna-diag-heading-icon,.pwna-diag-check--success .pwna-diag-check-icon{color:#2e7d32}.pwna-diag-dialog[data-level=warning] .pwna-diag-heading-icon,.pwna-diag-check--warning .pwna-diag-check-icon{color:#b26a00}.pwna-diag-dialog[data-level=error] .pwna-diag-heading-icon,.pwna-diag-check--error .pwna-diag-check-icon{color:#b42318}.pwna-diag-kicker{text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700;opacity:.6}.pwna-diag-heading h2{margin:2px 0 0;font-size:22px;color:inherit}.pwna-diag-checks{border:1px solid rgba(127,127,127,.25);border-radius:8px;overflow:hidden}.pwna-diag-check{display:flex;gap:12px;padding:13px 15px;border-bottom:1px solid rgba(127,127,127,.18)}.pwna-diag-check:last-child{border-bottom:0}.pwna-diag-check-icon{width:20px;text-align:center;flex:0 0 20px}.pwna-diag-check div div{font-size:13px;opacity:.75;margin-top:2px}.pwna-diag-summary{margin:18px 0 0;line-height:1.55}.pwna-diag-actions{display:flex;justify-content:flex-end;margin-top:22px}.pwna-diag-button,.pwna-diag-button:hover,.pwna-diag-button:focus,.pwna-diag-button:active{box-sizing:border-box;display:inline-block;margin:0;padding:9px 22px;min-width:96px;border:1px solid transparent;border-radius:4px;background:#2271b1;background:var(--pw-main-color,#2271b1);color:#fff;font:inherit;font-weight:600;line-height:1.3;text-align:center;text-decoration:none;text-shadow:none;box-shadow:none;cursor:pointer}.pwna-diag-button:hover,.pwna-diag-button:focus{filter:brightness(1.12)}.pwna-diag-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}@media(max-width:600px){.pwna-diag-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}.pwna-diag-dialog-inner{padding:22px 18px}.pwna-diag-heading h2{font-size:19px}}'
             . '</style>';
         $html .= '<script>(function(){function init(){var d=document.getElementById("pwna-diagnostic-dialog"),f=document.querySelector("[data-pwna-diag-fallback]");if(!d)return;var previous=document.activeElement;function open(){if(typeof d.showModal==="function"){try{if(!d.open)d.showModal();if(f)f.style.display="none";}catch(e){if(f)f.style.display="block";}}else if(f){f.style.display="block";}}function close(){if(d.open&&typeof d.close==="function")d.close();if(previous&&previous.focus)try{previous.focus();}catch(e){}}document.querySelectorAll("[data-pwna-diag-open]").forEach(function(el){el.addEventListener("click",open);});d.querySelectorAll("[data-pwna-diag-close]").forEach(function(el){el.addEventListener("click",close);});d.addEventListener("click",function(e){if(e.target===d)close();});d.addEventListener("cancel",function(e){e.preventDefault();close();});open();}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();})();</script>';
         return $html;
@@ -5750,7 +6930,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $started = false;
         try {
             if($db->inTransaction()) {
-                return ['ok' => false, 'level' => 'error', 'message' => 'A database transaction is already active. Please reload the module settings and run the test again.', 'checks' => [['label' => 'Database', 'status' => 'error', 'detail' => 'Another database transaction is already active.']]];
+                return ['ok' => false, 'level' => 'error', 'message' => __('A database transaction is already active. Please reload the module settings and run the test again.', __FILE__), 'checks' => [['label' =>
+                    __('Database', __FILE__), 'status' => 'error', 'detail' =>
+                    __('Another database transaction is already active.', __FILE__)]]];
             }
 
             // 1) Verify the same endpoint path normalisation used by real requests.
@@ -5758,7 +6940,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $endpointPath = (string) parse_url($this->getTrackEndpointUrl(), PHP_URL_PATH);
             $internalRouteOk = $this->getSpecialEndpointFromUri($endpointPath) === 'track';
             if(!$internalRouteOk) {
-                return ['ok' => false, 'level' => 'error', 'message' => 'Internal endpoint routing test failed for ' . $endpointPath . '. The tracking endpoint would not be recognised by NativeAnalytics.', 'checks' => [['label' => 'Internal endpoint routing', 'status' => 'error', 'detail' => 'NativeAnalytics did not recognise ' . $endpointPath . ' as its tracking endpoint.']]];
+                return ['ok' => false, 'level' => 'error', 'message' => (__('Internal endpoint routing test failed for', __FILE__) . ' ') . $endpointPath .
+                    __('. The tracking endpoint would not be recognised by NativeAnalytics.', __FILE__), 'checks' => [['label' =>
+                    __('Internal endpoint routing', __FILE__), 'status' => 'error', 'detail' => (
+                    __('NativeAnalytics did not recognise', __FILE__) . ' ') . $endpointPath . (' ' .
+                    __('as its tracking endpoint.', __FILE__))]]];
             }
 
             // 2) Verify schema/write capability with a transaction that is always
@@ -5769,11 +6955,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $path = '/__pwna_diagnostic__';
             $row = [
                 'created_at' => $now, 'created_date' => date('Y-m-d'), 'created_hour' => (int) date('G'),
-                'page_id' => 0, 'page_title' => 'NativeAnalytics diagnostic', 'template' => 'diagnostic',
+                'page_id' => 0, 'page_title' => __('NativeAnalytics diagnostic', __FILE__), 'template' => 'diagnostic',
                 'url' => $this->wire('config')->urls->root . ltrim($path, '/'), 'path' => $path, 'path_hash' => md5($path),
                 'referrer_host' => '', 'referrer_url' => '', 'search_term' => '',
                 'utm_source' => '', 'utm_medium' => '', 'utm_campaign' => '', 'utm_term' => '', 'utm_content' => '',
-                'device_type' => 'diagnostic', 'browser' => 'diagnostic', 'os' => 'diagnostic', 'user_agent' => 'NativeAnalytics diagnostic',
+                'device_type' => 'diagnostic', 'browser' => 'diagnostic', 'os' => 'diagnostic', 'user_agent' => __('NativeAnalytics diagnostic', __FILE__),
                 'visitor_hash' => hash('sha256', 'pwna-diagnostic-visitor'), 'session_hash' => hash('sha256', 'pwna-diagnostic-session'),
                 'ip_hash' => hash('sha256', 'pwna-diagnostic-ip'), 'is_bot' => 0, 'status_code' => 200,
             ];
@@ -5783,7 +6969,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $count = (int) $stmt->fetchColumn();
             if($started && $db->inTransaction()) $db->rollBack();
             $started = false;
-            if($count < 1) return ['ok' => false, 'level' => 'error', 'message' => 'Database accepted no diagnostic row.', 'checks' => [['label' => 'Internal endpoint routing', 'status' => 'success', 'detail' => 'Tracking route recognised correctly.'], ['label' => 'Raw hits database write', 'status' => 'error', 'detail' => 'The diagnostic row could not be verified.']]];
+            if($count < 1) return ['ok' => false, 'level' => 'error', 'message' => __('Database accepted no diagnostic row.', __FILE__), 'checks' => [['label' =>
+                __('Internal endpoint routing', __FILE__), 'status' => 'success', 'detail' =>
+                __('Tracking route recognised correctly.', __FILE__)], ['label' =>
+                __('Raw hits database write', __FILE__), 'status' => 'error', 'detail' =>
+                __('The diagnostic row could not be verified.', __FILE__)]]];
 
             // 3) Optional public loopback check. This is deliberately advisory:
             // many production hosts/WAFs block a server from requesting its own
@@ -5802,28 +6992,39 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     $this->wire('log')->save('native-analytics', 'Optional public endpoint loopback diagnostic failed: ' . $endpointError);
                 }
             } else {
-                $endpointError = 'Could not construct an absolute endpoint URL for the server-side loopback check.';
+                $endpointError = __('Could not construct an absolute endpoint URL for the server-side loopback check.', __FILE__);
             }
 
             if(in_array($endpointCode, [204, 422], true)) {
-                return ['ok' => true, 'level' => 'success', 'message' => 'All core tracking diagnostics passed. The database test row was rolled back and is not included in reports.', 'checks' => [['label' => 'Internal endpoint routing', 'status' => 'success', 'detail' => 'Tracking route recognised correctly.'], ['label' => 'Public tracking endpoint', 'status' => 'success', 'detail' => 'Endpoint responded with HTTP ' . $endpointCode . '.'], ['label' => 'Raw hits database write', 'status' => 'success', 'detail' => 'Test write succeeded and was safely rolled back.']]];
+                return ['ok' => true, 'level' => 'success', 'message' => __('All core tracking diagnostics passed. The database test row was rolled back and is not included in reports.', __FILE__), 'checks' => [['label' =>
+                    __('Internal endpoint routing', __FILE__), 'status' => 'success', 'detail' =>
+                    __('Tracking route recognised correctly.', __FILE__)], ['label' =>
+                    __('Public tracking endpoint', __FILE__), 'status' => 'success', 'detail' => (
+                    __('Endpoint responded with HTTP', __FILE__) . ' ') . $endpointCode . '.'], ['label' =>
+                    __('Raw hits database write', __FILE__), 'status' => 'success', 'detail' =>
+                    __('Test write succeeded and was safely rolled back.', __FILE__)]]];
             }
 
-            $loopback = $endpointCode > 0 ? 'HTTP ' . $endpointCode : 'HTTP 0';
+            $loopback = $endpointCode > 0 ? 'HTTP ' . $endpointCode : __('HTTP 0', __FILE__);
             return [
                 'ok' => true,
                 'level' => 'warning',
-                'message' => 'Core tracking checks passed. The optional server-to-self public endpoint check could not be confirmed; this does not by itself mean visitor tracking is broken.',
+                'message' => __('Core tracking checks passed. The optional server-to-self public endpoint check could not be confirmed; this does not by itself mean visitor tracking is broken.', __FILE__),
                 'checks' => [
-                    ['label' => 'Internal endpoint routing', 'status' => 'success', 'detail' => 'Tracking route recognised correctly.'],
-                    ['label' => 'Public tracking endpoint', 'status' => 'warning', 'detail' => 'Optional loopback check returned ' . $loopback . '. Hosting, DNS, SSL, reverse proxy, Cloudflare/WAF, or firewall rules can block server-to-self requests.'],
-                    ['label' => 'Raw hits database write', 'status' => 'success', 'detail' => 'Test write succeeded and was safely rolled back.'],
+                    ['label' => __('Internal endpoint routing', __FILE__), 'status' => 'success', 'detail' =>
+                        __('Tracking route recognised correctly.', __FILE__)],
+                    ['label' => __('Public tracking endpoint', __FILE__), 'status' => 'warning', 'detail' => (
+                        __('Optional loopback check returned', __FILE__) . ' ') . $loopback .
+                        __('. Hosting, DNS, SSL, reverse proxy, Cloudflare/WAF, or firewall rules can block server-to-self requests.', __FILE__)],
+                    ['label' => __('Raw hits database write', __FILE__), 'status' => 'success', 'detail' =>
+                        __('Test write succeeded and was safely rolled back.', __FILE__)],
                 ]
             ];
         } catch(\Throwable $e) {
             if($started && $db->inTransaction()) $db->rollBack();
             $this->wire('log')->save('native-analytics', 'Tracking diagnostic failed: ' . $e->getMessage());
-            return ['ok' => false, 'level' => 'error', 'message' => $e->getMessage(), 'checks' => [['label' => 'Diagnostic execution', 'status' => 'error', 'detail' => 'The test stopped because an exception occurred.']]];
+            return ['ok' => false, 'level' => 'error', 'message' => $e->getMessage(), 'checks' => [['label' => __('Diagnostic execution', __FILE__), 'status' => 'error', 'detail' =>
+                __('The test stopped because an exception occurred.', __FILE__)]]];
         }
     }
 
@@ -5905,7 +7106,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
         $field = $this->wire('modules')->get('InputfieldMarkup');
         $field->name = 'nativeAnalyticsPageSummary';
-        $field->label = 'Analytics';
+        $field->label = __('Analytics', __FILE__);
         $field->icon = 'line-chart';
         $field->wrapClass = trim((string) $field->wrapClass . ' pwna-page-edit-analytics-field');
         $field->collapsed = Inputfield::collapsedNo;
@@ -5956,12 +7157,21 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
         $html = '<div class="pwna-mini">';
         $html .= '<div class="pwna-mini-grid">';
-        $html .= $this->renderMiniStatCard('Last 7 days', (int) $summary7['views'], 'views', (int) $summary7['uniques'] . ' uniques');
-        $html .= $this->renderMiniStatCard('Last 30 days', (int) $summary30['views'], 'views', (int) $summary30['uniques'] . ' uniques');
-        $html .= $this->renderMiniStatCard('Current visitors', $currentVisitors, 'active', 'window: ' . $minutes . ' min');
-        $html .= $this->renderMiniStatCard('Sessions', (int) $summary30['sessions'], 'in 30 days', 'page ID ' . (int) $page->id);
+        $html .= $this->renderMiniStatCard(__('Last 7 days', __FILE__), (int) $summary7['views'],
+            __('views', __FILE__), (int) $summary7['uniques'] . (' ' .
+            __('uniques', __FILE__)));
+        $html .= $this->renderMiniStatCard(__('Last 30 days', __FILE__), (int) $summary30['views'],
+            __('views', __FILE__), (int) $summary30['uniques'] . (' ' .
+            __('uniques', __FILE__)));
+        $html .= $this->renderMiniStatCard(__('Current visitors', __FILE__), $currentVisitors,
+            __('active', __FILE__), (
+            __('window:', __FILE__) . ' ') . $minutes . (' ' .
+            __('min', __FILE__)));
+        $html .= $this->renderMiniStatCard(__('Sessions', __FILE__), (int) $summary30['sessions'],
+            __('in 30 days', __FILE__), (
+            __('page ID', __FILE__) . ' ') . (int) $page->id);
         $html .= '</div>';
-        $html .= '<div class="pwna-mini-footer"><a class="ui-button ui-priority-secondary pwna-mini-button" href="' . $url . '"><i class="fa fa-line-chart"></i> Open full analytics</a></div>';
+        $html .= '<div class="pwna-mini-footer"><a class="ui-button ui-priority-secondary pwna-mini-button" href="' . $url . ('"><i class="fa fa-line-chart"></i> ' . __('Open full analytics', __FILE__) . '</a></div>');
         $html .= '</div>';
         return $html;
     }
@@ -5976,8 +7186,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function renderComparisonChart(array $primarySeries, array $comparisonSeries, $metric = 'views', $chartLabel = 'Comparison chart', $primaryLabel = 'Selected period', $secondaryLabel = 'Comparison period', array $metricLabels = []) {
         $metric = in_array($metric, ['views', 'uniques', 'sessions'], true) ? $metric : 'views';
-        $metricLabels = array_merge(['views' => 'Views', 'uniques' => 'Uniques', 'sessions' => 'Sessions'], $metricLabels);
-        if(!$primarySeries) return '<p>No data yet.</p>';
+        $metricLabels = array_merge(['views' => __('Views', __FILE__), 'uniques' =>
+            __('Uniques', __FILE__), 'sessions' =>
+            __('Sessions', __FILE__)], $metricLabels);
+        if(!$primarySeries) return ('<p>' . __('No data yet.', __FILE__) . '</p>');
 
         $width = 920;
         $height = 260;
@@ -6011,9 +7223,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $primaryPoints[] = $x . ',' . $yPrimary;
             $comparePoints[] = $x . ',' . $yCompare;
 
-            $primaryLabelText = (string) ($primary['label'] ?? ('Slot ' . ($i + 1)));
+            $primaryLabelText = (string) ($primary['label'] ?? ((__('Slot', __FILE__) . ' ') . ($i + 1)));
             $primaryTime = (string) ($primary['time_label'] ?? '');
-            $compareLabelText = (string) ($compare['label'] ?? ('Slot ' . ($i + 1)));
+            $compareLabelText = (string) ($compare['label'] ?? ((__('Slot', __FILE__) . ' ') . ($i + 1)));
             $circles[] = '<circle class="pwna-point" cx="' . $x . '" cy="' . $yPrimary . '" r="4" data-label="' . $sanitizer->entities($primaryLabelText) . '" data-time="' . $sanitizer->entities($primaryTime) . '" data-views="' . (int) ($primary['views'] ?? 0) . '" data-uniques="' . (int) ($primary['uniques'] ?? 0) . '" data-sessions="' . (int) ($primary['sessions'] ?? 0) . '" data-compare-label="' . $sanitizer->entities($secondaryLabel . ': ' . $compareLabelText) . '" data-compare-views="' . (int) ($compare['views'] ?? 0) . '" data-compare-uniques="' . (int) ($compare['uniques'] ?? 0) . '" data-compare-sessions="' . (int) ($compare['sessions'] ?? 0) . '"></circle>';
         }
 
@@ -6045,8 +7257,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function renderLineChart(array $series, $metric = 'views', $chartLabel = 'Analytics chart', array $metricLabels = [], $liveId = '') {
         $metric = in_array($metric, ['views', 'uniques', 'sessions'], true) ? $metric : 'views';
-        $metricLabels = array_merge(['views' => 'Views', 'uniques' => 'Uniques', 'sessions' => 'Sessions'], $metricLabels);
-        if(!$series) return '<p>No data yet.</p>';
+        $metricLabels = array_merge(['views' => __('Views', __FILE__), 'uniques' =>
+            __('Uniques', __FILE__), 'sessions' =>
+            __('Sessions', __FILE__)], $metricLabels);
+        if(!$series) return ('<p>' . __('No data yet.', __FILE__) . '</p>');
 
         $geometry = $this->getChartGeometry();
         $width = $geometry['width'];
@@ -6115,7 +7329,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $redirectUrl = $this->getModuleConfigUrl();
 
         if(!$user->isSuperuser() && !$user->hasPermission('nativeanalytics-manage')) {
-            $session->error('NativeAnalytics: You do not have permission to send test reports.');
+            $session->error(__('NativeAnalytics: You do not have permission to send test reports.', __FILE__));
             $session->redirect($redirectUrl);
         }
 
@@ -6123,7 +7337,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $expectedTokenValue = (string) $session->CSRF->getTokenValue();
         $requestTokenValue = (string) $input->get($tokenName);
         if($requestTokenValue === '' || !hash_equals($expectedTokenValue, $requestTokenValue)) {
-            $session->error('NativeAnalytics: Security token expired. Please try again.');
+            $session->error(__('NativeAnalytics: Security token expired. Please try again.', __FILE__));
             $session->redirect($redirectUrl);
         }
 
@@ -6148,7 +7362,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $redirectUrl = $this->getModuleConfigUrl();
 
         if(!$user->isSuperuser() && !$user->hasPermission('nativeanalytics-manage')) {
-            $session->error('NativeAnalytics: You do not have permission to run maintenance.');
+            $session->error(__('NativeAnalytics: You do not have permission to run maintenance.', __FILE__));
             $session->redirect($redirectUrl);
         }
 
@@ -6156,7 +7370,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $expectedTokenValue = (string) $session->CSRF->getTokenValue();
         $requestTokenValue = (string) $input->get($tokenName);
         if($requestTokenValue === '' || !hash_equals($expectedTokenValue, $requestTokenValue)) {
-            $session->error('NativeAnalytics: Security token expired. Please try again.');
+            $session->error(__('NativeAnalytics: Security token expired. Please try again.', __FILE__));
             $session->redirect($redirectUrl);
         }
 
@@ -6171,18 +7385,18 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 $session->setFor('NativeAnalytics', 'trackingDiagnosticResult', $result);
             } elseif($action === 'purge_now') {
                 $deleted = $this->runManualPurge();
-                $msg = 'NativeAnalytics: Cleanup complete. Removed ' . number_format($deleted) . ' old raw rows.';
+                $msg = sprintf(__('NativeAnalytics: Cleanup complete. Removed %s old raw rows.', __FILE__), number_format($deleted));
                 if(!empty($this->optimizeAfterPurge) && $deleted > 0) {
                     $this->optimizeTables();
-                    $msg .= ' Tables rebuilt to reclaim disk space.';
+                    $msg .= (' ' . __('Tables rebuilt to reclaim disk space.', __FILE__));
                 }
                 $session->message($msg);
             } else {
                 $this->optimizeTables();
-                $session->message('NativeAnalytics: Tables rebuilt. Freed space returned to the filesystem.');
+                $session->message(__('NativeAnalytics: Tables rebuilt. Freed space returned to the filesystem.', __FILE__));
             }
         } catch(\Throwable $e) {
-            $session->error('NativeAnalytics: Maintenance failed: ' . $e->getMessage());
+            $session->error((__('NativeAnalytics: Maintenance failed:', __FILE__) . ' ') . $e->getMessage());
         }
         $session->redirect($redirectUrl);
     }
@@ -6196,7 +7410,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(!$recipients) {
             return [
                 'success' => false,
-                'message' => 'NativeAnalytics: Test report was not sent because no valid monthly report recipient email address is configured.',
+                'message' => __('NativeAnalytics: Test report was not sent because no valid monthly report recipient email address is configured.', __FILE__),
             ];
         }
 
@@ -6207,18 +7421,18 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 $this->wire('log')->save('native-analytics', 'Monthly test report sent to ' . implode(', ', $recipients) . '.');
                 return [
                     'success' => true,
-                    'message' => 'NativeAnalytics: Test monthly report sent to ' . implode(', ', $recipients) . '.',
+                    'message' => (__('NativeAnalytics: Test monthly report sent to', __FILE__) . ' ') . implode(', ', $recipients) . '.',
                 ];
             }
             $this->wire('log')->save('native-analytics', 'Monthly test report could not be sent.');
             return [
                 'success' => false,
-                'message' => 'NativeAnalytics: Test report could not be sent. Please check your WireMail/SMTP configuration.',
+                'message' => __('NativeAnalytics: Test report could not be sent. Please check your WireMail/SMTP configuration.', __FILE__),
             ];
         } catch(\Throwable $e) {
             return [
                 'success' => false,
-                'message' => 'NativeAnalytics: Test report failed: ' . $e->getMessage(),
+                'message' => (__('NativeAnalytics: Test report failed:', __FILE__) . ' ') . $e->getMessage(),
             ];
         }
     }
@@ -6318,17 +7532,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
         $currentMonth = $this->getCurrentMonthReportRange();
         if($this->monthlyReportRangeHasData($currentMonth)) {
-            $currentMonth['report_note'] = 'The previous calendar month has no recorded data yet, so this test/preview uses the current month to date.';
+            $currentMonth['report_note'] = __('The previous calendar month has no recorded data yet, so this test/preview uses the current month to date.', __FILE__);
             return $currentMonth;
         }
 
         $last30Days = $this->getLast30DaysReportRange();
         if($this->monthlyReportRangeHasData($last30Days)) {
-            $last30Days['report_note'] = 'The previous calendar month has no recorded data yet, so this test/preview uses the last 30 days.';
+            $last30Days['report_note'] = __('The previous calendar month has no recorded data yet, so this test/preview uses the last 30 days.', __FILE__);
             return $last30Days;
         }
 
-        $previousMonth['report_note'] = 'No analytics data was found for the previous calendar month, current month, or last 30 days yet.';
+        $previousMonth['report_note'] = __('No analytics data was found for the previous calendar month, current month, or last 30 days yet.', __FILE__);
         return $previousMonth;
     }
 
@@ -6353,7 +7567,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $topEvents = !empty($this->monthlyReportIncludeEvents) ? $this->getTopEvents($range, 10, []) : [];
 
         $siteName = $this->getReportSiteName();
-        $subject = ($isTest ? '[TEST] ' : '') . 'NativeAnalytics monthly report - ' . $siteName . ' - ' . (string) $range['title'];
+        $subject = ($isTest ? '[TEST] ' : '') . (__('NativeAnalytics monthly report -', __FILE__) . ' ') . $siteName . ' - ' . (string) $range['title'];
         $html = $this->renderMonthlyReportHtml($range, $summary, $quality, $summary404, $topPages, $referrers, $eventSummary, $topEvents, $isTest);
         $text = $this->renderMonthlyReportText($range, $summary, $quality, $summary404, $topPages, $referrers, $eventSummary, $topEvents, $isTest);
 
@@ -6400,7 +7614,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(!empty($config->siteName)) return (string) $config->siteName;
         if(!empty($config->httpHost)) return (string) $config->httpHost;
         if(!empty($_SERVER['HTTP_HOST'])) return (string) $_SERVER['HTTP_HOST'];
-        return 'ProcessWire site';
+        return __('ProcessWire site', __FILE__);
     }
 
     protected function getAnalyticsDashboardUrl() {
@@ -6419,8 +7633,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(preg_match('#^https?://#i', $value)) {
             $host = parse_url($value, PHP_URL_HOST);
             $host = $host ? preg_replace('/^www\./i', '', (string) $host) : '';
-            if($host !== '') return 'External URL (' . str_replace('.', ' ', $host) . ')';
-            return 'External URL';
+            if($host !== '') return __('External URL (', __FILE__) . str_replace('.', ' ', $host) . ')';
+            return __('External URL', __FILE__);
         }
 
         return $value;
@@ -6827,27 +8041,31 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $s = $this->wire('sanitizer');
         $dashboardUrl = $this->getAnalyticsDashboardUrl();
         $html = '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#222;line-height:1.45;">';
-        $html .= '<h1 style="font-size:22px;margin:0 0 6px;">' . ($isTest ? '[TEST] ' : '') . 'NativeAnalytics monthly report</h1>';
-        if($isTest) $html .= '<p style="margin:0 0 12px;padding:8px 10px;background:#fff8e1;border:1px solid #e6d48a;color:#5f4a00;">This is a manually sent test report. The normal monthly send marker was not updated.</p>';
+        $html .= '<h1 style="font-size:22px;margin:0 0 6px;">' . ($isTest ? '[TEST] ' : '') . (__('NativeAnalytics monthly report', __FILE__) . '</h1>');
+        if($isTest) $html .= ('<p style="margin:0 0 12px;padding:8px 10px;background:#fff8e1;border:1px solid #e6d48a;color:#5f4a00;">' . __('This is a manually sent test report. The normal monthly send marker was not updated.', __FILE__) . '</p>');
         if(!empty($range['report_note'])) $html .= '<p style="margin:0 0 12px;padding:8px 10px;background:#eef6fb;border:1px solid #c7dbe8;color:#2b5368;">' . $s->entities((string) $range['report_note']) . '</p>';
         $html .= '<p style="margin:0 0 18px;color:#666;">' . $s->entities($this->getReportSiteName()) . ' · ' . $s->entities((string) $range['title']) . ' · ' . $s->entities($this->formatDisplayRange($range)) . '</p>';
         $html .= '<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;">';
         $html .= '<tr>';
-        $html .= $this->renderMonthlyReportMetricCell('Page views', (int) ($summary['views'] ?? 0));
-        $html .= $this->renderMonthlyReportMetricCell('Unique visitors', (int) ($summary['uniques'] ?? 0));
-        $html .= $this->renderMonthlyReportMetricCell('Sessions', (int) ($summary['sessions'] ?? 0));
-        $html .= $this->renderMonthlyReportMetricCell('Current 404 hits', (int) ($summary404['views'] ?? 0));
+        $html .= $this->renderMonthlyReportMetricCell(__('Page views', __FILE__), (int) ($summary['views'] ?? 0));
+        $html .= $this->renderMonthlyReportMetricCell(__('Unique visitors', __FILE__), (int) ($summary['uniques'] ?? 0));
+        $html .= $this->renderMonthlyReportMetricCell(__('Sessions', __FILE__), (int) ($summary['sessions'] ?? 0));
+        $html .= $this->renderMonthlyReportMetricCell(__('Current 404 hits', __FILE__), (int) ($summary404['views'] ?? 0));
         $html .= '</tr>';
         $html .= '<tr>';
-        $html .= $this->renderMonthlyReportMetricCell('Events', (int) ($eventSummary['events'] ?? 0));
-        $html .= $this->renderMonthlyReportMetricCell('Avg. pages/session', number_format((float) ($quality['avg_pages_per_session'] ?? 0), 2));
-        $html .= $this->renderMonthlyReportMetricCell('Single-page rate', (string) ($quality['single_page_rate'] ?? 0) . '%');
-        $html .= $this->renderMonthlyReportMetricCell('Event sessions', (int) ($eventSummary['sessions'] ?? 0));
+        $html .= $this->renderMonthlyReportMetricCell(__('Events', __FILE__), (int) ($eventSummary['events'] ?? 0));
+        $html .= $this->renderMonthlyReportMetricCell(__('Avg. pages/session', __FILE__), number_format((float) ($quality['avg_pages_per_session'] ?? 0), 2));
+        $html .= $this->renderMonthlyReportMetricCell(__('Single-page rate', __FILE__), (string) ($quality['single_page_rate'] ?? 0) . '%');
+        $html .= $this->renderMonthlyReportMetricCell(__('Event sessions', __FILE__), (int) ($eventSummary['sessions'] ?? 0));
         $html .= '</tr>';
         $html .= '</table>';
 
         if(!empty($this->monthlyReportIncludeTopPages)) {
-            $html .= $this->renderMonthlyReportTable('Top pages', ['Page', 'Views', 'Uniques', 'Sessions'], $topPages, function($row) {
+            $html .= $this->renderMonthlyReportTable(__('Top pages', __FILE__), [
+                __('Page', __FILE__),
+                __('Views', __FILE__),
+                __('Uniques', __FILE__),
+                __('Sessions', __FILE__)], $topPages, function($row) {
                 $title = (string) ($row['page_title'] ?? '');
                 $path = (string) ($row['path'] ?? '');
                 return [
@@ -6860,7 +8078,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
 
         if(!empty($this->monthlyReportIncludeReferrers)) {
-            $html .= $this->renderMonthlyReportTable('Top referrers', ['Referrer', 'Views'], $referrers, function($row) {
+            $html .= $this->renderMonthlyReportTable(__('Top referrers', __FILE__), [
+                __('Referrer', __FILE__),
+                __('Views', __FILE__)], $referrers, function($row) {
                 return [
                     $row['referrer_host'] ?? '',
                     (int) ($row['views'] ?? 0),
@@ -6870,7 +8090,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
         if(!empty($this->monthlyReportIncludeChannels)) {
             $channels = $this->getTopChannels($range, 8, []);
-            $html .= $this->renderMonthlyReportTable('Channels (first-touch sessions)', ['Channel', 'Sessions', 'Unique visitors'], $channels, function($row) {
+            $html .= $this->renderMonthlyReportTable(__('Channels (first-touch sessions)', __FILE__), [
+                __('Channel', __FILE__),
+                __('Sessions', __FILE__),
+                __('Unique visitors', __FILE__)], $channels, function($row) {
                 return [
                     $row['label'] ?? '',
                     (int) ($row['sessions'] ?? 0),
@@ -6880,7 +8103,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
 
         if(!empty($this->monthlyReportIncludeEvents)) {
-            $html .= $this->renderMonthlyReportTable('Top engagement events', ['Group', 'Event', 'Label / target', 'Events'], $topEvents, function($row) {
+            $html .= $this->renderMonthlyReportTable(__('Top engagement events', __FILE__), [
+                __('Group', __FILE__),
+                __('Event', __FILE__),
+                __('Label / target', __FILE__),
+                __('Events', __FILE__)], $topEvents, function($row) {
                 return [
                     $row['event_group'] ?? '',
                     $row['event_name'] ?? '',
@@ -6890,7 +8117,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             });
         }
 
-        $html .= '<p style="margin:20px 0 0;"><a href="' . $s->entities($dashboardUrl) . '" style="display:inline-block;padding:9px 14px;border:1px solid #2f6f9f;text-decoration:none;color:#2f6f9f;">Open full analytics dashboard</a></p>';
+        $html .= '<p style="margin:20px 0 0;"><a href="' . $s->entities($dashboardUrl) . ('" style="display:inline-block;padding:9px 14px;border:1px solid #2f6f9f;text-decoration:none;color:#2f6f9f;">' . __('Open full analytics dashboard', __FILE__) . '</a></p>');
         $html .= '</body></html>';
         return $html;
     }
@@ -6903,7 +8130,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     protected function renderMonthlyReportTable($title, array $headers, array $rows, callable $mapRow) {
         $s = $this->wire('sanitizer');
         $html = '<h2 style="font-size:17px;margin:22px 0 8px;">' . $s->entities((string) $title) . '</h2>';
-        if(!$rows) return $html . '<p style="color:#777;margin:0 0 12px;">No data for this period.</p>';
+        if(!$rows) return $html . ('<p style="color:#777;margin:0 0 12px;">' . __('No data for this period.', __FILE__) . '</p>');
         $html .= '<table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 14px;">';
         $html .= '<tr>';
         foreach($headers as $header) {
@@ -6923,60 +8150,60 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     protected function renderMonthlyReportText(array $range, array $summary, array $quality, array $summary404, array $topPages, array $referrers, array $eventSummary, array $topEvents, $isTest = false) {
         $lines = [];
-        $lines[] = ($isTest ? '[TEST] ' : '') . 'NativeAnalytics monthly report';
-        if($isTest) $lines[] = 'This is a manually sent test report. The normal monthly send marker was not updated.';
+        $lines[] = ($isTest ? '[TEST] ' : '') . __('NativeAnalytics monthly report', __FILE__);
+        if($isTest) $lines[] = __('This is a manually sent test report. The normal monthly send marker was not updated.', __FILE__);
         if(!empty($range['report_note'])) $lines[] = (string) $range['report_note'];
         $lines[] = $this->getReportSiteName() . ' - ' . (string) $range['title'] . ' - ' . $this->formatDisplayRange($range);
         $lines[] = '';
-        $lines[] = 'Page views: ' . (int) ($summary['views'] ?? 0);
-        $lines[] = 'Unique visitors: ' . (int) ($summary['uniques'] ?? 0);
-        $lines[] = 'Sessions: ' . (int) ($summary['sessions'] ?? 0);
+        $lines[] = (__('Page views:', __FILE__) . ' ') . (int) ($summary['views'] ?? 0);
+        $lines[] = (__('Unique visitors:', __FILE__) . ' ') . (int) ($summary['uniques'] ?? 0);
+        $lines[] = (__('Sessions:', __FILE__) . ' ') . (int) ($summary['sessions'] ?? 0);
         $lines[] = '404 hits: ' . (int) ($summary404['views'] ?? 0);
-        $lines[] = 'Events: ' . (int) ($eventSummary['events'] ?? 0);
-        $lines[] = 'Avg. pages/session: ' . number_format((float) ($quality['avg_pages_per_session'] ?? 0), 2);
-        $lines[] = 'Single-page rate: ' . (string) ($quality['single_page_rate'] ?? 0) . '%';
+        $lines[] = (__('Events:', __FILE__) . ' ') . (int) ($eventSummary['events'] ?? 0);
+        $lines[] = (__('Avg. pages/session:', __FILE__) . ' ') . number_format((float) ($quality['avg_pages_per_session'] ?? 0), 2);
+        $lines[] = (__('Single-page rate:', __FILE__) . ' ') . (string) ($quality['single_page_rate'] ?? 0) . '%';
         $lines[] = '';
 
         if(!empty($this->monthlyReportIncludeTopPages)) {
-            $lines[] = 'Top pages:';
+            $lines[] = __('Top pages:', __FILE__);
             foreach($topPages as $row) {
                 $label = ($row['page_title'] ?? '') !== '' ? ($row['page_title'] . ' (' . ($row['path'] ?? '') . ')') : ($row['path'] ?? '');
                 $lines[] = '- ' . $label . ': ' . (int) ($row['views'] ?? 0) . ' views';
             }
-            if(!$topPages) $lines[] = '- No data';
+            if(!$topPages) $lines[] = __('- No data', __FILE__);
             $lines[] = '';
         }
 
         if(!empty($this->monthlyReportIncludeReferrers)) {
-            $lines[] = 'Top referrers:';
+            $lines[] = __('Top referrers:', __FILE__);
             foreach($referrers as $row) {
                 $lines[] = '- ' . ($row['referrer_host'] ?? '') . ': ' . (int) ($row['views'] ?? 0) . ' views';
             }
-            if(!$referrers) $lines[] = '- No data';
+            if(!$referrers) $lines[] = __('- No data', __FILE__);
             $lines[] = '';
         }
 
         if(!empty($this->monthlyReportIncludeChannels)) {
             $channels = $this->getTopChannels($range, 8, []);
-            $lines[] = 'Channels (first-touch sessions):';
+            $lines[] = __('Channels (first-touch sessions):', __FILE__);
             foreach($channels as $row) {
                 $lines[] = '- ' . ($row['label'] ?? '') . ': ' . (int) ($row['sessions'] ?? 0) . ' sessions';
             }
-            if(!$channels) $lines[] = '- No data';
+            if(!$channels) $lines[] = __('- No data', __FILE__);
             $lines[] = '';
         }
 
         if(!empty($this->monthlyReportIncludeEvents)) {
-            $lines[] = 'Top engagement events:';
+            $lines[] = __('Top engagement events:', __FILE__);
             foreach($topEvents as $row) {
                 $meta = $this->formatMonthlyReportEventMeta($row);
                 $lines[] = '- ' . ($row['event_group'] ?? '') . ' / ' . ($row['event_name'] ?? '') . ($meta !== '' ? ' / ' . $meta : '') . ': ' . (int) ($row['events'] ?? 0) . ' events';
             }
-            if(!$topEvents) $lines[] = '- No data';
+            if(!$topEvents) $lines[] = __('- No data', __FILE__);
             $lines[] = '';
         }
 
-        $lines[] = 'Open full analytics dashboard: ' . $this->getAnalyticsDashboardUrl();
+        $lines[] = (__('Open full analytics dashboard:', __FILE__) . ' ') . $this->getAnalyticsDashboardUrl();
         return implode("\n", $lines);
     }
 
@@ -7001,16 +8228,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     protected function saveMonthlyReportLastSentPeriod($period) {
         $period = trim((string) $period);
         if($period === '') return;
-        $this->monthlyReportLastSentPeriod = $period;
-        try {
-            $this->wire('modules')->saveConfig($this, ['monthlyReportLastSentPeriod' => $period]);
-        } catch(\Throwable $e) {
-            try {
-                $this->wire('modules')->saveConfig('NativeAnalytics', ['monthlyReportLastSentPeriod' => $period]);
-            } catch(\Throwable $e2) {
-                $this->wire('log')->save('native-analytics', 'Could not save monthly report marker: ' . $e2->getMessage());
-            }
-        }
+        // Must be merged into the stored configuration. Until 1.0.41 this saved
+        // an array holding only this one key, which replaced the whole module
+        // configuration: every setting was reset to its default each time a
+        // monthly report was sent.
+        $this->saveConfigValue('monthlyReportLastSentPeriod', $period);
     }
 
 
@@ -7127,7 +8349,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ]);
                 $resp = curl_exec($ch);
                 $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
+                if(PHP_VERSION_ID < 80000) curl_close($ch); // no-op since PHP 8.0, deprecated in 8.5
                 if($status === 200 && is_string($resp) && $resp !== '') $body = $resp;
             } catch(\Throwable $e) {
                 $body = null;
@@ -7188,8 +8410,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     $client = $detector->getClient('name');
                     $osName = $detector->getOs('name');
                     $deviceTypeName = method_exists($detector, 'getDeviceName') ? (string) $detector->getDeviceName() : '';
-                    $browser = $client ? (string) $client : 'Other';
-                    $os = $osName ? (string) $osName : 'Other';
+                    $browser = ($client && (string) $client !== 'UNK') ? (string) $client : 'Other';
+                    $os = ($osName && (string) $osName !== 'UNK') ? (string) $osName : 'Other';
+                    // One name per system, whichever parser recognised it.
+                    $osAliases = ['Mac' => 'macOS', 'GNU/Linux' => 'Linux'];
+                    if(isset($osAliases[$os])) $os = $osAliases[$os];
                     $device = 'desktop';
                     $dt = strtolower($deviceTypeName);
                     if(in_array($dt, ['smartphone', 'phablet', 'feature phone'], true)) $device = 'mobile';
@@ -7478,7 +8703,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $resolved = $remote;
         if($remote === '' || $mode === 'remote_addr') return $resolved;
 
-        if($this->ipInRanges($remote, self::CLOUDFLARE_RANGES)) {
+        if($this->ipInRanges($remote, $this->getCloudflareRanges())) {
             $cf = $this->normalizeIp($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '');
             if($cf !== '') return $resolved = $cf;
         }
@@ -7489,7 +8714,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 $hop = $this->normalizeIp($hop);
                 if($hop === '') break; // malformed: stop rather than trust further-left values
                 $resolved = $hop;
-                if(!$this->isTrustedProxyIp($hop) && !$this->ipInRanges($hop, self::CLOUDFLARE_RANGES)) break;
+                if(!$this->isTrustedProxyIp($hop) && !$this->ipInRanges($hop, $this->getCloudflareRanges())) break;
             }
         }
         return $resolved;
@@ -7514,8 +8739,63 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'untrusted_forwarder' => $hasForwarded && $remote !== ''
                 && (string) $this->clientIpSource === 'auto'
                 && !$this->isTrustedProxyIp($remote)
-                && !$this->ipInRanges($remote, self::CLOUDFLARE_RANGES),
+                && !$this->ipInRanges($remote, $this->getCloudflareRanges()),
         ];
+    }
+
+    /**
+     * Cloudflare edge ranges: the list shipped with the module plus the
+     * ranges published by Cloudflare, refreshed weekly by the daily cron
+     * (see refreshCloudflareRanges()). Published ranges only ever add to the
+     * built-in list.
+     */
+    protected function getCloudflareRanges() {
+        $extra = $this->cloudflareRanges;
+        if(!is_array($extra) || !$extra) return self::CLOUDFLARE_RANGES;
+        return array_values(array_unique(array_merge(self::CLOUDFLARE_RANGES, $extra)));
+    }
+
+    /**
+     * Fetch Cloudflare's published edge ranges (at most once a week) and keep
+     * the ones the module does not ship yet. Only well-formed, sufficiently
+     * narrow CIDR blocks from www.cloudflare.com over HTTPS are accepted; on
+     * any doubt the stored list is left as it is.
+     *
+     * @param bool $force Ignore the weekly interval.
+     * @return bool True when the list was checked successfully.
+     */
+    public function refreshCloudflareRanges($force = false) {
+        if((string) $this->clientIpSource !== 'auto') return false; // only used in automatic mode
+        $last = strtotime((string) $this->cloudflareRangesCheckedAt) ?: 0;
+        if(!$force && $last > time() - 7 * 86400) return false;
+        $this->saveConfigValue('cloudflareRangesCheckedAt', date('Y-m-d H:i:s'));
+        try {
+            $found = [];
+            foreach(['https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6'] as $url) {
+                $http = $this->wire(new WireHttp());
+                $http->setTimeout(6);
+                $body = $http->get($url);
+                if(!is_string($body) || $body === '' || strlen($body) > 8192) return false;
+                foreach(preg_split('/\s+/', trim($body)) ?: [] as $line) {
+                    if(!preg_match('~^([0-9a-f:.]+)/(\d{1,3})$~i', $line, $m)) return false; // not the plain list: ignore everything
+                    $isV6 = strpos($m[1], ':') !== false;
+                    $bits = (int) $m[2];
+                    if(filter_var($m[1], FILTER_VALIDATE_IP, $isV6 ? FILTER_FLAG_IPV6 : FILTER_FLAG_IPV4) === false) return false;
+                    if($isV6 ? ($bits < 24 || $bits > 128) : ($bits < 12 || $bits > 32)) return false; // never accept huge blocks
+                    $found[] = strtolower($m[1]) . '/' . $bits;
+                }
+            }
+            if(count($found) < 5 || count($found) > 200) return false;
+            $extra = array_values(array_diff(array_unique($found), self::CLOUDFLARE_RANGES));
+            $current = is_array($this->cloudflareRanges) ? array_values($this->cloudflareRanges) : [];
+            if($extra != $current) {
+                $this->saveConfigValue('cloudflareRanges', $extra);
+                $this->wire('log')->save('native-analytics', 'Cloudflare IP ranges updated: ' . count($extra) . ' range(s) beyond the built-in list.');
+            }
+            return true;
+        } catch(\Throwable $e) {
+            return false;
+        }
     }
 
     protected function normalizeIp($value) {
@@ -7661,7 +8941,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $skip = $this->getHoneypotSkipForms();
         $hide = 'position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;';
         $field = '<div class="pwna-hpf" style="' . $hide . '" aria-hidden="true">'
-            . '<label>Leave this field empty <input type="text" name="' . $nameAttr . '" value="" tabindex="-1" autocomplete="off" data-pwna-hp="1"></label>'
+            . ('<label>' . __('Leave this field empty', __FILE__) . ' <input type="text" name="') . $nameAttr . '" value="" tabindex="-1" autocomplete="off" data-pwna-hp="1"></label>'
             . '<input type="hidden" name="' . $nameAttr . '_s" value="" data-pwna-hp-sid="1">'
             . '</div>';
 

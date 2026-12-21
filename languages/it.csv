@@ -1,0 +1,763 @@
+en,it,description,file,hash
+"NativeAnalytics was not installed because the server does not meet its requirements: %s Nothing was changed.","NativeAnalytics non è stato installato perché il server non soddisfa i requisiti: %s Non è stato modificato nulla.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dec14808d3ee87971e870502af098e99
+"NativeAnalytics needs the core module LazyCron (aggregates, clean-up, bot filter and monthly reports run through it) and could not install it automatically. Install ""LazyCron"" under Modules → Core, then install NativeAnalytics again. Nothing was changed.","NativeAnalytics richiede il modulo core LazyCron (esegue aggregati, pulizia, filtro bot e report mensili) e non è riuscito a installarlo automaticamente. Installa «LazyCron» in Modules → Core, poi installa di nuovo NativeAnalytics. Non è stato modificato nulla.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e1dfdbf9c10d8b598f910f321b241296
+"NativeAnalytics: the core module LazyCron was installed automatically (needed for scheduled tasks).","NativeAnalytics: il modulo core LazyCron è stato installato automaticamente (necessario per le attività pianificate).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,33b33bc8b1fd9ef9db47eaac8fb413f4
+"View NativeAnalytics","Visualizza NativeAnalytics",,site/modules/NativeAnalytics/NativeAnalytics.module.php,59ea2f10f671b87cae78120e53ce5627
+"Manage NativeAnalytics","Gestisci NativeAnalytics",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f1d4feeb0c9a32ede2d3f7b86bc49b1c
+"NativeAnalytics: settings from the previous installation were restored.","NativeAnalytics: le impostazioni dell'installazione precedente sono state ripristinate.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8e3add28f7f7842538f89229c7237551
+"NativeAnalytics installed. Tracking is active; open Analytics in the admin menu for the dashboard. The settings page lists a full system check.","NativeAnalytics installato. Il tracciamento è attivo; apri «Analytics» nel menu di amministrazione per vedere la dashboard. La pagina delle impostazioni mostra un controllo completo del sistema.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f743739477c681152cfe01e26ab046c5
+"PHP %s or newer","PHP %s o successivo",,site/modules/NativeAnalytics/NativeAnalytics.module.php,17bd989c77145300d016a9490c0ac2cf
+"found PHP %s.","trovato PHP %s.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3be7d355c856e5135ed7482ad08c1189
+"Switch the site to a newer PHP version in your hosting panel.","Passa a una versione più recente di PHP nel pannello del tuo hosting.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,08b4a19534525ab98e2768bb23ee6283
+"ProcessWire %s or newer","ProcessWire %s o successivo",,site/modules/NativeAnalytics/NativeAnalytics.module.php,48d77a3ae749d0e4c127de7f382b6154
+"found ProcessWire %s.","trovato ProcessWire %s.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9c19e98cd2e0d42e15e157135f756b39
+"Upgrade the ProcessWire core first.","Aggiorna prima il core di ProcessWire.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9928f0e9e1390d6d2826136c463b50ed
+"PHP extension %s","Estensione PHP %s",,site/modules/NativeAnalytics/NativeAnalytics.module.php,26ce8f17fc542d6ff45142ee661c4c4d
+Loaded.,Caricata.,,site/modules/NativeAnalytics/NativeAnalytics.module.php,a106f8067fdf816d15d493eb03c026c5
+"Not loaded, but required.","Non caricata, ma obbligatoria.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,eb74d9f8a879c6507f02b3d159f71b30
+"Enable the %s extension in your PHP settings.","Abilita l'estensione %s nella configurazione PHP.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,47fc8d142795ae4cbde10c203ebef93b
+"MySQL / MariaDB with InnoDB","MySQL / MariaDB con InnoDB",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4d9e874d5f398eb59232dbc133c68081
+Available.,Disponibile.,,site/modules/NativeAnalytics/NativeAnalytics.module.php,cdca0d286e98c2e6fe277c57817356b2
+"Could not be checked; assumed available.","Impossibile verificare; si presume disponibile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9c1dff445d24e49115f81a332acd8e58
+"The InnoDB storage engine is not available.","Il motore di archiviazione InnoDB non è disponibile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,809d4d829101532f6bdb0b07d839169f
+"Ask your host to enable InnoDB.","Chiedi al tuo provider di hosting di abilitare InnoDB.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0caa5d66862b153544f79d4ae9958c30
+"LazyCron (ProcessWire core module)","LazyCron (modulo core di ProcessWire)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,277cdcb4d8b7c469b3e3f648993870b3
+Installed.,Installato.,,site/modules/NativeAnalytics/NativeAnalytics.module.php,3e0b3a3e90cc4a1f5abbf3fd1a38c2b7
+"Not installed. Daily aggregates, data clean-up, the bot filter and monthly reports do not run without it.","Non installato. Senza di esso aggregati giornalieri, pulizia dei dati, filtro bot e report mensili non vengono eseguiti.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,12eb77ec16e4878204b37b8f5a6401fe
+"It is installed automatically; if that fails, install ""LazyCron"" under Modules → Core.","Viene installato automaticamente; se non riesce, installa «LazyCron» in Modules → Core.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,60f7e260ea1d0a71c0d35e4748cfa884
+"Writable cache folder","Cartella cache scrivibile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,08e200e2ec5410e6a5d335f221c3b9d9
+"The folder site/assets/cache/ is writable.","La cartella site/assets/cache/ è scrivibile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,37ba6ff9a6be6f5d26a08d44ff2d7dfe
+"The folder site/assets/cache/ is not writable: the tracking rate limit is off and device detection runs slower.","La cartella site/assets/cache/ non è scrivibile: il limite delle richieste è disattivato e il rilevamento dei dispositivi è più lento.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0d5567492f48783774d3d9cadaebd749
+"Make site/assets/cache/ writable for PHP.","Rendi site/assets/cache/ scrivibile per PHP.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5fceea4e606f443bf29e32df95c97484
+"PHP extension zip (optional)","Estensione PHP zip (facoltativa)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,72d8742117a18ef1edd487c29ae4da79
+"Not loaded: the DOCX report export is unavailable. Everything else works.","Non caricata: l'esportazione del report in DOCX non è disponibile. Tutto il resto funziona.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7a6cb7a6c60cb5b8a509d249aa3f847d
+"Enable the zip extension if you need DOCX exports.","Abilita l'estensione zip se ti servono le esportazioni DOCX.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4f514250504151e73f63bf3f510ce685
+"NativeAnalytics: the core module LazyCron was not installed and has been installed again. NativeAnalytics needs it for aggregates, clean-up, the bot filter and monthly reports.","NativeAnalytics: il modulo core LazyCron non era installato ed è stato reinstallato. NativeAnalytics ne ha bisogno per aggregati, pulizia, filtro bot e report mensili.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,bf332349aee2b0ec28bd133454a7a722
+"NativeAnalytics: the core module LazyCron is not installed, so daily aggregates, data clean-up, the bot filter and monthly reports are not running. Install ""LazyCron"" under Modules → Core.","NativeAnalytics: il modulo core LazyCron non è installato, quindi aggregati giornalieri, pulizia dei dati, filtro bot e report mensili non vengono eseguiti. Installa «LazyCron» in Modules → Core.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,67ebe9ca3d15fa2d4c4ee24202371d7d
+"Scheduled tasks","Attività pianificate",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dd4a0c589aa7bab3faae4615e4b955bc
+"Last run: %s.","Ultima esecuzione: %s.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0339aee399fd8d59d0bc00c8d738ac9b
+"No run for more than a day. Scheduled tasks need page requests or recorded pageviews to start.","Nessuna esecuzione da più di un giorno. Le attività pianificate partono con le richieste di pagina o con le visualizzazioni registrate.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4a6e9e91a85aa43f9c1935c48f066341
+"Not run yet (the first run happens within an hour of the next page view).","Non ancora eseguite (la prima esecuzione avviene entro un'ora dalla prossima visualizzazione di pagina).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,281d9827412bf9ac34e9250fff97b966
+"NativeAnalytics: kept legacy ""Both (server + JS)"" tracking mode.","NativeAnalytics: è stata mantenuta la vecchia modalità di tracciamento «Entrambi (server + JS)».",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8dbcf203edd9e9a5ab969d8162288aa9
+"For dramatically less bot traffic, switch to ""JavaScript first""","Per ridurre drasticamente il traffico dei bot, passa a «Prima JavaScript»",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c13956668c641ea1c980934858cd697c
+"in the module settings.","nelle impostazioni del modulo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5546a478cc1ad9b68e2056fd9ebcf4eb
+"The behavioural bot filter has been switched back on.","Il filtro bot comportamentale è stato riattivato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d59b9d95bcada10b67c4e4f69bb5d7bf
+"In earlier versions, saving the module settings switched it off by mistake.","Nelle versioni precedenti il salvataggio delle impostazioni del modulo lo disattivava per errore.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,20d6da9a9d00da1c624d16938c6e8ffb
+"If you had disabled it on purpose, disable it again in Bot filtering settings.","Se lo avevi disattivato di proposito, disattivalo di nuovo nelle impostazioni del filtro bot.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4ac9d1d603142b0217e0d5194abc0f7b
+"NativeAnalytics Dashboard could not be installed automatically. Please install ProcessNativeAnalytics from Modules.","Non è stato possibile installare automaticamente la dashboard di NativeAnalytics. Installa ProcessNativeAnalytics dai moduli.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2a40baf3376bc865a00eb61d52dacf97
+"Enable tracking","Abilita il tracciamento",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a0ad4b91518fb733f64b1421cee44883
+"Track page views, sessions, current visitors and the rest of the dashboard data. Leave this enabled for normal use.","Traccia visualizzazioni di pagina, sessioni, visitatori attuali e gli altri dati della dashboard. Lascialo attivo per l'uso normale.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c0865bf4f5f6386e664845cd253c5d2a
+"Enable event tracking for forms, downloads, contact links and custom CTA events","Abilita il tracciamento degli eventi per moduli, download, link di contatto ed eventi CTA personalizzati",,site/modules/NativeAnalytics/NativeAnalytics.module.php,80d24a817c9276ee75b808fd8740394f
+"Track engagement events such as form submits, downloads, contact links, outbound links and custom CTA events. Requires global tracking to be enabled.","Traccia eventi di coinvolgimento come invii di moduli, download, link di contatto, link in uscita ed eventi CTA personalizzati. Richiede che il tracciamento generale sia attivo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,94d196e7a45ad790d989022b31ca6ca3
+"System check — %d item(s) need attention","Controllo del sistema — %d elemento/i da verificare",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d0a4ef64c0114a09964b6b8db61a9d39
+"System check — all requirements met","Controllo del sistema — tutti i requisiti sono soddisfatti",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a799fa89153ee264bfc29838ddbd04d3
+"Bot detection","Rilevamento dei bot",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5e05fdb8bb3f48deea10af522a0dcd37
+"Update available:","Aggiornamento disponibile:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2de6eeee7af750e89d3406af4dabac4a
+Run,Esegui,,site/modules/NativeAnalytics/NativeAnalytics.module.php,c5301693c4e792bcd5a479ef38fb8f8d
+"to upgrade.","per aggiornare.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e7155e4b1136231f7951b86aea049217
+"View release notes ↗","Vedi le note di rilascio ↗",,site/modules/NativeAnalytics/NativeAnalytics.module.php,588b2b59bd4f10c36415970b5ee5c052
+"How to update the bundled copy manually","Come aggiornare manualmente la copia inclusa",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2e06a5a321816d3979805cfc5249570c
+"Download the latest source archive from","Scarica l'archivio più recente del codice sorgente dalla",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2a48f7f170347af16bd34a4f40adb229
+"release page","pagina della release",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2831dd4a8f5fb440371de241c897f1c9
+(the,"(il link",,site/modules/NativeAnalytics/NativeAnalytics.module.php,202d0340c412698d5307b4afa55638d3
+"Source code (zip)","Source code (zip)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fa8b0b20e7fb8530630011724ff6d7c7
+link).,).,,site/modules/NativeAnalytics/NativeAnalytics.module.php,dc335fd3564e5e6029f37c38659a33e4
+"Extract it on your computer. You will get a folder like","Decomprimilo sul tuo computer. Otterrai una cartella come",,site/modules/NativeAnalytics/NativeAnalytics.module.php,30a16559440f72af44edbfddaeab28f7
+"Replace the contents of","Sostituisci il contenuto di",,site/modules/NativeAnalytics/NativeAnalytics.module.php,48ce8ce9bb9e1718be5886d1fcd36060
+"with the contents of the extracted folder (keep the","con il contenuto della cartella decompressa (lascia",,site/modules/NativeAnalytics/NativeAnalytics.module.php,98637be969ee645075debb9f44ab9e98
+"folder untouched).",intatti).,,site/modules/NativeAnalytics/NativeAnalytics.module.php,95970077647efada324bf5067f7614d1
+"Clear the ProcessWire module cache (","Svuota la cache dei moduli di ProcessWire (",,site/modules/NativeAnalytics/NativeAnalytics.module.php,44a055c12a595ec3233b770274f45fd1
+"Modules → Refresh","Modules → Refresh",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0c6bcc7a4c7ba8582c407450afad8fd3
+") and reload this page.",") e ricarica questa pagina.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,52e0ba63b9131da5a1944c8d4df39c3d
+"matomo/device-detector loaded via Composer","matomo/device-detector caricato tramite Composer",,site/modules/NativeAnalytics/NativeAnalytics.module.php,23c123ca3f98cb0f3ba309cdcdcda07f
+"NativeAnalytics is using the site-wide installation.","NativeAnalytics usa l'installazione a livello di sito.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d7cc5991f339affdc0d87a4ab27a4b05
+"matomo/device-detector loaded from the bundled copy","matomo/device-detector caricato dalla copia inclusa",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e051652223e46523741bccd6fbdee20f
+"NativeAnalytics is using the version shipped with this module. For automatic updates between module releases, install the library site-wide:","NativeAnalytics usa la versione fornita con questo modulo. Per ricevere aggiornamenti automatici tra una versione del modulo e l'altra, installa la libreria a livello di sito:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9fe72839a3ab39ca22eb59fae8f41563
+"The site-wide copy will take precedence over the bundled one automatically.","La copia a livello di sito avrà automaticamente la precedenza su quella inclusa.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,47f8c2ebd655f0326adfc05edcc7f0a3
+"matomo/device-detector not available.","matomo/device-detector non disponibile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,bdf3cc4c90dde328f452365b70e99668
+"The bundled","La cartella inclusa",,site/modules/NativeAnalytics/NativeAnalytics.module.php,68c7e2a91debfdf2c7a2ee4e3aa41c9b
+"folder may have been removed or corrupted. Reinstall the module, or install the library site-wide:","potrebbe essere stata eliminata o danneggiata. Reinstalla il modulo oppure installa la libreria a livello di sito:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,cdf6c6e5f2abc7fdc9f64a265d765a1a
+"Tracking mode (bot resistance)","Modalità di tracciamento (resistenza ai bot)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,be04bc4c8eb269e03c7541952243cd99
+"JavaScript first — recommended (most bot-resistant)","Prima JavaScript — consigliata (la più resistente ai bot)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ade1c6cf083aa76d76454e4a3506a409
+"Both — server-side + JavaScript (legacy, more bot noise)","Entrambi — server + JavaScript (vecchia, più rumore da bot)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,61807554df61e492cd478520858128b4
+"Server-side only — no JavaScript tracker (maximum coverage, maximum bot noise)","Solo server — senza tracker JavaScript (copertura massima, rumore da bot massimo)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,635de1c8655d5286ed21f3ec38d44bb0
+"JS-first means the browser tracker is the source of truth — bots that don't execute JavaScript are filtered out automatically. This typically reduces bot traffic by 60–80%. Visitors with JavaScript disabled won't be counted. 'Both' is the legacy behaviour: every page render is logged server-side AND the JS tracker fires. 'Server only' counts every render (including bots) — useful only if you need to track non-JS visitors.","«Prima JavaScript» significa che il tracker del browser è la fonte di riferimento: i bot che non eseguono JavaScript vengono filtrati automaticamente. Di solito riduce il traffico dei bot del 60–80 %. I visitatori con JavaScript disattivato non vengono contati. «Entrambi» è il vecchio comportamento: ogni rendering di pagina viene registrato lato server E parte il tracker JS. «Solo server» conta ogni rendering (bot compresi); utile solo se devi tracciare i visitatori senza JS.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3292e59108ea28ffb4a97bc4c5e1a6c9
+"Visitor/session storage mode","Modalità di archiviazione di visitatori/sessioni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2c68a8a8dc373282fddfe62f3f096f41
+"Cookie-based visitor/session IDs","ID di visitatore/sessione basati sui cookie",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7c5dd37ef51536e1f8e225e311cd864c
+"Cookie-less / no browser storage IDs","Senza cookie / nessun ID nell'archiviazione del browser",,site/modules/NativeAnalytics/NativeAnalytics.module.php,00bd27805a4947c6fb9893a9df429918
+"Cookie-based mode is more accurate. Cookie-less mode does not set NativeAnalytics visitor/session cookies and does not use browser storage for IDs; unique/session numbers are approximate.","La modalità con cookie è più precisa. La modalità senza cookie non imposta cookie di visitatore/sessione di NativeAnalytics né usa l'archiviazione del browser per gli ID; i conteggi di visitatori unici e sessioni sono approssimativi.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c07749a94816fa0988c343b38af2ca82
+"Respect Do Not Track / Global Privacy Control","Rispetta Do Not Track / Global Privacy Control",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4f25c28e70eb1b71922e235ee9a5ff26
+"If a visitor sends a browser opt-out signal – Global Privacy Control (Sec-GPC) or the legacy Do Not Track header – analytics tracking is skipped.","Se un visitatore invia un segnale di opt-out del browser (Global Privacy Control, Sec-GPC, oppure la vecchia intestazione Do Not Track), il tracciamento viene saltato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dee9186aa9cdd918137fa5d648ce3284
+"GPC is the current standard (Brave, Firefox, DuckDuckGo, privacy extensions) and is legally binding in several jurisdictions. Do Not Track has been removed from Firefox and is deprecated.","GPC è lo standard attuale (Brave, Firefox, DuckDuckGo, estensioni per la privacy) ed è giuridicamente vincolante in diverse giurisdizioni. Do Not Track è stato rimosso da Firefox ed è deprecato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b19f7de733d50dab36c15df5700c5068
+"Require consent cookie","Richiedi il cookie di consenso",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4bae7505beb3cacb634e73fa89b6e9ec
+"Only track visitors after the selected consent cookie exists. Enable this if your site uses a cookie consent banner.","Traccia i visitatori solo quando è presente il cookie di consenso selezionato. Attivalo se il tuo sito usa un banner per il consenso ai cookie.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8b89b759160e92adf6712a28d36652e4
+"Consent cookie name","Nome del cookie di consenso",,site/modules/NativeAnalytics/NativeAnalytics.module.php,644799ec2ab3f1e56c49219d8f6b686d
+"Cookie name that must be present before tracking starts when consent is required.","Nome del cookie che deve essere presente prima che il tracciamento inizi quando il consenso è richiesto.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c0e25086274ca97616ce64320a7c893f
+"Enable PrivacyWire localStorage consent helper","Abilita l'helper di consenso PrivacyWire (localStorage)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,50c95a393aa2a5bf3cb3d1d6c934039b
+"Reads PrivacyWire consent from localStorage, sets/unsets the selected NativeAnalytics consent cookie, and tracks the current page once consent is granted.","Legge il consenso di PrivacyWire dal localStorage, imposta o rimuove il cookie di consenso NativeAnalytics selezionato e traccia la pagina corrente non appena il consenso viene concesso.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,595f4e01f5cf5075fda8fccb20a88d6a
+"PrivacyWire localStorage key","Chiave PrivacyWire nel localStorage",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d4593ee136098969959be21f215d3e00
+"Default PrivacyWire key is usually privacywire.","La chiave predefinita di PrivacyWire è di solito privacywire.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5b7c0f12a3cbc1c5ae5caefff0f4cfcf
+"PrivacyWire groups that allow analytics","Gruppi PrivacyWire che consentono le statistiche",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fd415b569791b329020c7a97eaf32775
+"Comma-separated PrivacyWire cookieGroups that should enable NativeAnalytics, for example statistics or statistics,marketing.","Gruppi cookieGroups di PrivacyWire, separati da virgole, che devono abilitare NativeAnalytics, ad esempio statistics oppure statistics,marketing.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2645fed314cc1ade005aa64f22aab0a7
+"Consent cookie lifetime (seconds)","Durata del cookie di consenso (secondi)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,850a7925077b5cbba590168d6d448e31
+"How long the NativeAnalytics consent cookie should stay valid after PrivacyWire consent is granted. Default is one year.","Per quanto tempo il cookie di consenso NativeAnalytics resta valido dopo che il consenso PrivacyWire è stato concesso. Un anno per impostazione predefinita.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,672a966bed8317e98983fb207d1a8ded
+"Raw hits retention (days)","Conservazione delle visite grezze (giorni)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6e52fb4b1f0723f0d42e5b86ad75630e
+"Minimum 7 days.","Minimo 7 giorni.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,67da53d98814663b019bb1a9a6cdbb23
+"How long individual page-view rows are kept. Rows older than this are deleted automatically every day so the database stops growing. Aggregated daily stats are kept forever, so historical charts stay intact. Lower this (e.g. 30) if the database file is getting large.","Per quanto tempo conservare le singole righe delle visualizzazioni di pagina. Le righe più vecchie vengono eliminate automaticamente ogni giorno, così il database smette di crescere. Le statistiche giornaliere aggregate vengono conservate per sempre, quindi i grafici storici restano intatti. Riduci il valore (ad es. a 30) se il file del database diventa grande.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f1d30e5749435fa89f435a89349eb8e6
+"Raw event retention (days)","Conservazione degli eventi grezzi (giorni)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7cda78b5595a03c68a0570f092883895
+"How long individual engagement-event rows are kept before automatic daily cleanup removes them. Event and goal daily aggregates remain available for long-term reporting.","Per quanto tempo conservare le singole righe degli eventi prima che la pulizia giornaliera automatica le elimini. Gli aggregati giornalieri di eventi e obiettivi restano disponibili per i report a lungo termine.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4c1778ab30935b08a29ca98b2f42db72
+"Reclaim disk space after cleanup","Recupera spazio su disco dopo la pulizia",,site/modules/NativeAnalytics/NativeAnalytics.module.php,30cbe23ae5ee6d285988c9eb15f4b953
+"Recommended. After deleting old rows, rebuild the analytics tables (OPTIMIZE TABLE) so the freed space is returned to the filesystem. Without this, MySQL/InnoDB keeps the space reserved and the database file stays large even after old data is removed. Runs at most once a week during the daily cleanup.","Consigliato. Dopo l'eliminazione delle vecchie righe, le tabelle delle statistiche vengono ricostruite (OPTIMIZE TABLE) per restituire lo spazio liberato al file system. Senza questa opzione MySQL/InnoDB tiene lo spazio riservato e il file del database resta grande anche dopo l'eliminazione dei vecchi dati. Viene eseguito al massimo una volta alla settimana durante la pulizia giornaliera.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fdf56726a5196ebe21f61ac0f9c1f900
+Total,Totale,,site/modules/NativeAnalytics/NativeAnalytics.module.php,96b0141273eabab320119c467cdcaf17
+"Storage status & manual maintenance","Stato dell'archiviazione e manutenzione manuale",,site/modules/NativeAnalytics/NativeAnalytics.module.php,96283f5250b81ba34b9eded57eec4cf5
+Table,Tabella,,site/modules/NativeAnalytics/NativeAnalytics.module.php,51c45b795d5d18a3e4e0c37e8b20a141
+Rows,Righe,,site/modules/NativeAnalytics/NativeAnalytics.module.php,530f488f7a9800411efc6926ab189708
+Size,Dimensione,,site/modules/NativeAnalytics/NativeAnalytics.module.php,6f6cb72d544962fa333e2e34ce64f719
+"Automatic cleanup runs daily via LazyCron. Last cleanup:","La pulizia automatica viene eseguita ogni giorno tramite LazyCron. Ultima pulizia:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5bb5a85b9e2fcc3205fd6b3112211bf8
+"&middot; Last disk reclaim:","&middot; Ultimo recupero di spazio:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1420c75c031ca5c8cfcc44d83d4712c4
+"Purge old data now","Elimina ora i vecchi dati",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2d7c5898c7a32a5f74eaf0b069e6041b
+"Reclaim disk space now","Recupera ora spazio su disco",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dc4fb68ea503bf6cc502964574ee0b0d
+"Save any changed retention values first. ""Purge old data now"" applies the retention limits above immediately; ""Reclaim disk space now"" rebuilds the tables so freed space returns to the filesystem.","Salva prima i valori di conservazione modificati. «Elimina ora i vecchi dati» applica subito i limiti di conservazione indicati sopra; «Recupera ora spazio su disco» ricostruisce le tabelle per restituire lo spazio liberato al file system.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,97ff8b4672119f202ba79c8eff70ef42
+"Needs attention","Da verificare",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d6f5722e464f95d8d6411841b90ee6d2
+Tracking:,Tracciamento:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,91d9419d06716e23013e1939a589158e
+Enabled,Attivo,,site/modules/NativeAnalytics/NativeAnalytics.module.php,00d23a76e43b46dae9ec7aa9dcbebb32
+Disabled,Disattivato,,site/modules/NativeAnalytics/NativeAnalytics.module.php,b9f5c797ebbf55adccdd8539a65a0241
+Mode:,Modalità:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,1ee1c44c2dc81681f961235604247b81
+Storage:,Archiviazione:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,482d3631453ce2ee03e976b3bc4cbdb5
+"Tracker asset:","File del tracker:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ac3f794c80e91080d97280f01e6346de
+Available,Disponibile,,site/modules/NativeAnalytics/NativeAnalytics.module.php,78945de8de090e90045d299651a68a9b
+Missing,Mancante,,site/modules/NativeAnalytics/NativeAnalytics.module.php,2aee0be2678ee90fd327cc186826438e
+"Raw hits:","Visite grezze:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f1bbe8b126acba864948b114f8a86ef9
+"Last hit:","Ultima visita:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,36aae54373a38cdbb6bcc123aaf5a1d2
+Problem:,Problema:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,96b2edd74a41dd97c24cf5a1763be90d
+"Tracking health & diagnostics","Stato del tracciamento e diagnostica",,site/modules/NativeAnalytics/NativeAnalytics.module.php,cc27dea921ac9a46e04e37c303de478b
+Status:,Stato:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,24a23d787190f2c4812ff9ab11847a72
+"Run tracking test","Esegui il test di tracciamento",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dff3310e87a941e74e96a808bb4596be
+"The test verifies that the analytics schema can be read and that the raw hits table accepts writes. It uses a transaction and rolls the test row back, so statistics are not changed.","Il test verifica che lo schema delle statistiche sia leggibile e che la tabella delle visite grezze accetti scritture. Usa una transazione e annulla la riga di prova, quindi le statistiche non cambiano.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,cc6eccb2e2805ca5109cd6b79e4e9bab
+"Delete collected analytics data when uninstalling","Elimina i dati statistici raccolti alla disinstallazione",,site/modules/NativeAnalytics/NativeAnalytics.module.php,96b9b50776b02fe6517a67ddf31cad06
+"Dangerous. Leave disabled to preserve analytics tables if the module is accidentally uninstalled or you plan to reinstall it. Enable only when you intentionally want all NativeAnalytics database data removed during uninstall.","Pericoloso. Lascialo disattivato per conservare le tabelle delle statistiche se il modulo viene disinstallato per errore o se intendi reinstallarlo. Attivalo solo se vuoi davvero rimuovere tutti i dati di NativeAnalytics dal database alla disinstallazione.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0f10a94f35af1205c93c3e89ddc2e904
+"High traffic mode helpers","Strumenti per la modalità ad alto traffico",,site/modules/NativeAnalytics/NativeAnalytics.module.php,24505b0a50f1842bdd50e1b1aa0b4ad3
+"Adds retention and aggregate-first maintenance helpers for larger sites. Keep raw hits/events for a limited period and keep daily aggregates for long-term reporting.","Aggiunge strumenti di conservazione e di manutenzione basata sugli aggregati per i siti grandi. Conserva visite/eventi grezzi per un periodo limitato e gli aggregati giornalieri per i report a lungo termine.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e949f16742ddce20804ebb5ff6adf1d9
+"Current visitors window (minutes)","Finestra dei visitatori attuali (minuti)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0d66aae73387f482fe4153740975abc2
+"How many recent minutes should count as an active current visitor in the dashboard.","Quanti minuti recenti contano come visitatore attuale attivo nella dashboard.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0ea3ac3a05a6c82974a28d9fe848ad89
+"Dashboard auto-refresh (seconds)","Aggiornamento automatico della dashboard (secondi)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,649d4598fc39b2458e60e61fc508fa5e
+"Set to 0 to disable auto-refresh. Minimum 5 seconds when enabled.","Imposta 0 per disattivare l'aggiornamento automatico. Minimo 5 secondi quando è attivo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,39d3156b10e72ae2e94712fbe84c00a6
+"How often the open dashboard refreshes live figures (cards, chart, current visitors). Polling automatically pauses while the browser tab is hidden and resumes when you return, to avoid needless server load.","Con quale frequenza la dashboard aperta aggiorna i numeri in tempo reale (schede, grafico, visitatori attuali). L'interrogazione si mette automaticamente in pausa mentre la scheda del browser è nascosta e riprende al tuo ritorno, per evitare carico inutile sul server.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6a02f7ba4f506dfabfb7e235979b0978
+"Ignore query strings in stored paths","Ignora le query string nei percorsi salvati",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a3e5be37895f4e8752e4fa855e01619c
+"Recommended. Store canonical page paths without URL query strings such as ?utm= or ?it= so page stats stay grouped correctly.","Consigliato. Salva i percorsi canonici delle pagine senza query string come ?utm= o ?it=, così le statistiche delle pagine restano raggruppate correttamente.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5b223d6fc3a5d3caf88b4fa0bf807ee1
+"Exclude logged-in roles from tracking","Escludi dal tracciamento i ruoli autenticati",,site/modules/NativeAnalytics/NativeAnalytics.module.php,84dcd2ec1d26f75cb35a43afa5cc6e48
+"Logged-in users with these roles will be ignored by analytics tracking.","Gli utenti autenticati con questi ruoli vengono ignorati dal tracciamento.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9e996e25a42519d8cb7dcac46633e54c
+"Excluded path prefixes","Prefissi di percorso esclusi",,site/modules/NativeAnalytics/NativeAnalytics.module.php,96746f034800fd84d5c7ea8eb597a141
+"One path prefix per line. Requests that start with any of these prefixes will not be tracked.","Un prefisso di percorso per riga. Le richieste che iniziano con uno di questi prefissi non vengono tracciate.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,098dd50ada8078cc67a8388f09ae8a32
+"Additional suspicious path patterns (optional)","Pattern aggiuntivi di percorsi sospetti (facoltativo)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,88d2fdf09ab885ff50cffefa1e8c0686
+"Optional. The module already auto-detects most bot probes — login/admin scans in 15+ languages, WordPress/Joomla/Drupal/Magento exploit paths, config leaks (.env, .git, wp-config), shell uploads, path traversal, and rate-limited IP scanners (2+ different 404 paths or 5+ total 404s in 5 min from same IP). Use this field only to add your own custom patterns specific to your site. One pattern per line; substring match, case-insensitive.","Facoltativo. Il modulo rileva già automaticamente la maggior parte delle scansioni dei bot: scansioni di login/amministrazione in oltre 15 lingue, percorsi di exploit per WordPress/Joomla/Drupal/Magento, fughe di configurazione (.env, .git, wp-config), caricamenti di shell, path traversal e scanner per IP (2 o più percorsi 404 diversi oppure 5 o più errori 404 in 5 minuti dallo stesso IP). Usa questo campo solo per aggiungere pattern specifici del tuo sito. Un pattern per riga; corrispondenza per sottostringa, senza distinzione tra maiuscole e minuscole.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b55402ea7c96b47b4406320782b4b150
+"Built-in auto-detection runs regardless of this field. Leave empty unless you have unique paths to filter.","Il rilevamento automatico integrato funziona indipendentemente da questo campo. Lascialo vuoto a meno che tu non abbia percorsi particolari da filtrare.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ccb7037ec8c65165ca810705f325c5a4
+"Blocked IP addresses","Indirizzi IP bloccati",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2fd9bf88707d61ad21c3b39b3d5a8418
+"One IP address per line (or IP prefix like 192.168.). Requests from these IPs will NOT be tracked at all. Useful for blocking persistent scrapers and bots that bypass other filters. Add IPs manually here, or use the ""Block this IP"" button on the Current visitors panel.","Un indirizzo IP per riga (oppure un prefisso IP come 192.168.). Le richieste da questi IP NON vengono tracciate affatto. Utile per bloccare scraper e bot insistenti che aggirano gli altri filtri. Aggiungi qui gli IP manualmente oppure usa il pulsante «Blocca» nel pannello dei visitatori attuali.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5007fde02ed1dc69cc9537cb64152fc4
+"Examples: 1.2.3.4 (exact match), 1.2.3. (CIDR-like prefix matching), 2001:db8: (IPv6 prefix).","Esempi: 1.2.3.4 (corrispondenza esatta), 1.2.3. (corrispondenza per prefisso, simile a CIDR), 2001:db8: (prefisso IPv6).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b20aaeb5ef07d44466a2413f939f58bc
+"Visitor IP source","Origine dell'IP del visitatore",,site/modules/NativeAnalytics/NativeAnalytics.module.php,70116f7d69d91d050ce1ea6eb8a92acb
+"Automatic (recommended)","Automatica (consigliata)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b978036f4522eeb20033ab50660fa46a
+"Direct connection only","Solo connessione diretta",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5f701ec526527e7862405012be62acf2
+"Legacy — spoofable, not recommended","Vecchia — falsificabile, sconsigliata",,site/modules/NativeAnalytics/NativeAnalytics.module.php,10959e87c917bdfea281d7cc8b136364
+"The visitor IP is used for the IP blocklist, the ""single IP"" bot rule and cookie-less visitor counting. Headers such as X-Forwarded-For can be faked by any client. **Automatic** accepts them only from Cloudflare (detected automatically) and from private/local or listed proxies. **Direct connection only** never uses them. **Legacy** trusts them from anyone (the behaviour before 1.0.37).","L'IP del visitatore serve per la lista degli IP bloccati, per la regola bot «singolo IP» e per il conteggio dei visitatori senza cookie. Intestazioni come X-Forwarded-For possono essere falsificate da qualsiasi client. **Automatica** le accetta solo da Cloudflare (rilevato automaticamente) e da proxy privati/locali o elencati. **Solo connessione diretta** non le usa mai. **Vecchia** si fida di chiunque le invii (il comportamento precedente alla 1.0.37).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0aaec0e7e986f801f70371dc75f9085e
+"Trusted proxies","Proxy attendibili",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d6d46ce9e07ae06a04fee031065a845e
+"Public IP addresses or CIDR ranges of your own load balancer or reverse proxy, one per line. Private/local addresses and Cloudflare are trusted automatically.","Indirizzi IP pubblici o intervalli CIDR del tuo bilanciatore di carico o reverse proxy, uno per riga. Gli indirizzi privati/locali e Cloudflare sono attendibili automaticamente.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,593a9565e981049a6e8af37474d86f56
+"Examples: 203.0.113.10, 198.51.100.0/24, 2001:db8::/32","Esempi: 203.0.113.10, 198.51.100.0/24, 2001:db8::/32",,site/modules/NativeAnalytics/NativeAnalytics.module.php,08c09e949525b5a26cb61c3785ae6763
+", which is not trusted. If this is your hosting load balancer, add it here — otherwise all visitors are recorded with that one IP.",", che non è attendibile. Se è il bilanciatore di carico del tuo hosting, aggiungilo qui; altrimenti tutti i visitatori vengono registrati con quell'unico IP.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,31f79015485a9c65bd391a7430c798a2
+"Tracking endpoint: max requests per IP per minute","Endpoint di tracciamento: richieste max. per IP al minuto",,site/modules/NativeAnalytics/NativeAnalytics.module.php,12baff5f46debdeaaeaa8ee8a29fc7a2
+"Requests to the tracking endpoint (page views, events, time on page) above this number from one IP within a minute are refused with HTTP 429 and not stored. Protects the database from scripted floods. 0 disables the limit.","Le richieste all'endpoint di tracciamento (visualizzazioni di pagina, eventi, tempo sulla pagina) che superano questo numero da un IP in un minuto vengono rifiutate con HTTP 429 e non salvate. Protegge il database da raffiche automatizzate. 0 disattiva il limite.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,474eb65aadd2ce0658394fc141e7465a
+"A normal visitor sends only a few requests per page. Raise it if many visitors share one IP (schools, offices behind NAT).","Un visitatore normale invia solo poche richieste per pagina. Aumenta il valore se molti visitatori condividono un IP (scuole, uffici dietro NAT).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d15ffd7d41ba89a0cdcbb562376f9e32
+"Internal search query parameters","Parametri della ricerca interna",,site/modules/NativeAnalytics/NativeAnalytics.module.php,52b3fb592d82e4c5f7fe4df83ef727c0
+"Comma-separated query parameter names that should be treated as internal site search terms.","Nomi dei parametri di query, separati da virgole, da trattare come termini della ricerca interna del sito.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1fa42f893018b4feed5ed134ab04fe57
+"Default dashboard range","Intervallo predefinito della dashboard",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3d03d2235853324f9f1f03a5657eb66b
+"Last 7 days","Ultimi 7 giorni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4e6251a059b431419f7090d66bcdc372
+"Last 30 days","Ultimi 30 giorni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2557491405dd96ce43f55a3133cfd1fe
+"Last 90 days","Ultimi 90 giorni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a369a30db898552a1967dc4030dc4d5f
+"Default date range shown when opening the analytics dashboard.","Intervallo di date predefinito all'apertura della dashboard delle statistiche.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a75d9d0613ad47ebc276489cc31ffc29
+"Show page analytics summary in Page Edit","Mostra il riepilogo delle statistiche nella modifica della pagina",,site/modules/NativeAnalytics/NativeAnalytics.module.php,bca2839deb5b409763980665b9063c3b
+"Show a compact NativeAnalytics summary at the bottom of each page edit screen. Disable this if you prefer a cleaner Page Edit form.","Mostra un riepilogo compatto di NativeAnalytics in fondo a ogni schermata di modifica della pagina. Disattivalo se preferisci un modulo di modifica più pulito.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,30af33b23545bc27f0362181b1557c61
+"Visible only to users whose role has the nativeanalytics-view permission (superusers always see it). To limit it to certain roles, add that permission only to those roles in Access > Roles.","Visibile solo agli utenti il cui ruolo ha il permesso nativeanalytics-view (i superuser lo vedono sempre). Per limitarlo a determinati ruoli, assegna quel permesso solo a quei ruoli in Access > Roles.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a1dfd6d1b5b48da51337560e3ea131ce
+"Enable monthly email reports","Abilita i report mensili via email",,site/modules/NativeAnalytics/NativeAnalytics.module.php,cfb9d8a31564b82a4f28838cd9fa2588
+"Send a short NativeAnalytics summary by email once per month. The report covers the previous calendar month.","Invia via email un breve riepilogo di NativeAnalytics una volta al mese. Il report copre il mese solare precedente.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,29cfd3596bbfb1c44ecca87959270699
+"Monthly report recipients","Destinatari del report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,12843acb62a42e34873dbdcdc2bb20cc
+"One or more email addresses, separated by commas or new lines.","Uno o più indirizzi email, separati da virgole o da ritorni a capo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,64659d1668b2869709c5960b4a787d6c
+"Send report on day of month","Giorno del mese di invio del report",,site/modules/NativeAnalytics/NativeAnalytics.module.php,867911a1da0130bfe615e82a3c605cc4
+"Recommended: 1. The report is sent once per month for the previous calendar month. Values are limited to 1–28 so the setting works in every month.","Consigliato: 1. Il report viene inviato una volta al mese per il mese solare precedente. I valori sono limitati a 1–28 perché l'impostazione funzioni in ogni mese.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,38fe91877af5fbf3649d1c16817abfc9
+"Report sender email (optional)","Email del mittente del report (facoltativa)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,724c2796f1c94cc8555c4aa51b3d329a
+"Leave empty to use the site/default WireMail sender. Some SMTP providers require a verified sender address.","Lascia vuoto per usare il mittente predefinito del sito/WireMail. Alcuni provider SMTP richiedono un indirizzo mittente verificato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,62e4898bb0aa93e2641874dafb5bd834
+"Attach PDF report to monthly email","Allega il report PDF all'email mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,02bfed05d6acf6477a8281a9aeb26f6e
+"Adds a clean PDF version of the same report as an email attachment. Enabled by default.","Aggiunge come allegato una versione PDF curata dello stesso report. Attivo per impostazione predefinita.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,19c15403e693a2b6d5ea9d6a1364299f
+"Include top pages in monthly report","Includi le pagine principali nel report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,74cb8e23a0a841a3f3d5cddc68c9f8b8
+"Include top referrers in monthly report","Includi i principali referrer nel report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,89368efefe9bdc7165a59dd5b1ef79e5
+"Include acquisition channels in monthly report","Includi i canali di acquisizione nel report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7f3371c5dc1a2b88ac4139c70668fd69
+"Adds a first-touch channel breakdown (Direct, Organic Search, Social, Referral, Paid, Email, Campaign) by sessions.","Aggiunge una ripartizione dei canali di primo contatto (Direct, Organic Search, Social, Referral, Paid, Email, Campaign) per sessioni.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b4fe62d16faa8443ea6fa4bff32f4943
+"Include engagement events in monthly report","Includi gli eventi di coinvolgimento nel report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2fbe091447c6efc26d407883bb2d4eff
+"Includes total engagement events and the top tracked events for the month.","Include il totale degli eventi di coinvolgimento e gli eventi più tracciati del mese.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8e30659e95a8eb36270849ca35ae01ee
+"Monthly report tools","Strumenti del report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a214cbee0fe3adf79181efcf7b824a4b
+"Report preview","Anteprima del report",,site/modules/NativeAnalytics/NativeAnalytics.module.php,be4cba17364d5d556cc3f193dac5e1e9
+"Send test report now","Invia ora un report di prova",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5a3e74337c1a9afc7a276f7f4559a8e4
+"Preview the monthly report in the admin or send it immediately to the configured recipients. The scheduled report uses the previous calendar month; test/preview automatically falls back to current month-to-date when the previous month has no data yet. Save settings first if you changed recipients or report options. Test sends do not update the last sent month marker.","Visualizza l'anteprima del report mensile nell'amministrazione oppure invialo subito ai destinatari configurati. Il report pianificato usa il mese solare precedente; la prova/anteprima passa automaticamente al mese in corso fino a oggi quando il mese precedente non ha ancora dati. Salva prima le impostazioni se hai modificato destinatari o opzioni del report. Gli invii di prova non aggiornano l'indicatore dell'ultimo mese inviato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,92bf533d23ba658688b337cce8bdf5e6
+"Monthly report preview","Anteprima del report mensile",,site/modules/NativeAnalytics/NativeAnalytics.module.php,012d07fdd20c7eea7b3a03e15a4aa2cd
+"Preview is not available until the module is loaded.","L'anteprima non è disponibile finché il modulo non è caricato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d32891009f4abf9fae9561eb69a2ff9f
+"Preview only. No email is sent from this view.","Solo anteprima. Da questa vista non viene inviata alcuna email.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7adb9e1261a7457df4ca03fbf8e73682
+"Install bundled translations automatically","Installa automaticamente le traduzioni incluse",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6c1de0f465eadd18602f142f55120e96
+"NativeAnalytics ships with translations of its admin screens. When a language of this site matches one of them (by its name or title), the translation is installed into that language. Phrases you have translated yourself are never overwritten.","NativeAnalytics include le traduzioni delle sue schermate di amministrazione. Quando una lingua di questo sito corrisponde a una di esse (per nome o titolo), la traduzione viene installata in quella lingua. Le frasi che hai tradotto tu non vengono mai sovrascritte.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,add171f897dc6b1cffa7f66f34e17195
+"Bundled: %s. You can also install or re-install them by hand under Module information → Languages → install translations.","Incluse: %s. Puoi anche installarle o reinstallarle a mano in Module information → Languages → install translations.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,240c359b21924085b189528e843ba94f
+"Display date format","Formato di visualizzazione delle date",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9741ede1d1219022c2243981fadad07d
+"Choose how dates should be shown in the analytics dashboard.","Scegli come vengono mostrate le date nella dashboard delle statistiche.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d0ce43bc5582135ed613d1053a99c723
+"Site default","Predefinito del sito",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1da71dc1ead54d8aaf7c8692a1f32f84
+"Custom hash salt (optional)","Salt di hash personalizzato (facoltativo)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,03a8ae1800e94b823c818bf0123a5837
+"Advanced option. Usually best left empty. A custom salt changes how anonymous visitor and session hashes are generated for this installation.","Opzione avanzata. Di norma è meglio lasciarla vuota. Un salt personalizzato cambia il modo in cui vengono generati gli hash anonimi di visitatori e sessioni per questa installazione.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fbe6cf613a50a15c208e5c62339adfef
+"Behavioral bot filter","Filtro bot comportamentale",,site/modules/NativeAnalytics/NativeAnalytics.module.php,97572958178ac87380e6b730bab09d91
+"Flag headless / proxy-fleet traffic and hide it from reporting","Contrassegna il traffico di browser headless / flotte di proxy e nascondilo dai report",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8505d34e671dbd4466214cb18db0ccc2
+"Runs hourly. Marks sessions that match a bot pattern (many single-hit, no-referrer sessions sharing one user agent across many IPs, or excessive single-hit sessions from one IP). Flagged rows stay in the database for review but are excluded from the dashboard.","Viene eseguito ogni ora. Contrassegna le sessioni che corrispondono a un pattern da bot (molte sessioni con una sola visita e senza referrer che condividono lo stesso user agent da molti IP, oppure troppe sessioni con una sola visita da un IP). Le righe contrassegnate restano nel database per la verifica, ma sono escluse dalla dashboard.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,39717644f753b2e174cc11c7ccb04666
+"UA fleet: min sessions","Flotta UA: sessioni min.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,588cf66c3c716177a7de123a1ec8fb39
+"Minimum single-hit, no-referrer sessions sharing one user agent before it is treated as a fleet.","Numero minimo di sessioni con una sola visita e senza referrer che condividono lo stesso user agent perché venga considerato una flotta.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,48e31d91b0d0b5173f4d1ee842d17ddf
+"UA fleet: min distinct IPs","Flotta UA: IP distinti min.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,695ea34ce34c0402677bf7b3dc0be1c6
+"Minimum distinct IPs the shared user agent must span.","Numero minimo di IP distinti su cui deve distribuirsi lo user agent condiviso.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9d2a95813c9b5101952144d341003876
+"UA fleet: window (minutes)","Flotta UA: finestra (minuti)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b250dc2634013db3ba237aa63e37daec
+"Time window the fleet activity must cluster within.","Finestra temporale in cui deve concentrarsi l'attività della flotta.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,bd7d125ddd8fcebf910ddea64a86555f
+"Single IP: max sessions/hour","Singolo IP: sessioni max./ora",,site/modules/NativeAnalytics/NativeAnalytics.module.php,acba0e73a8bfe792bb0c749a9d58407f
+"Single-hit, no-referrer sessions from one IP in one hour before that IP is flagged.","Sessioni con una sola visita e senza referrer da un IP in un'ora prima che quell'IP venga contrassegnato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,babd84c7bbe9d0647b30d95980640fe1
+"404 panel: show bot traffic","Pannello 404: mostra il traffico dei bot",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6655984a94c1e45fd82159b3d0e37c73
+"Include bot-flagged sessions in the 404 pages panel","Includi le sessioni contrassegnate come bot nel pannello delle pagine 404",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ae210e70587a1af70c63d813887985c2
+"Off by default: bot-flagged sessions are hidden from the 404 panel (consistent with all other panels). Enable to include scanner probes in the 404 panel for security visibility — useful for spotting what attackers are targeting.","Disattivato per impostazione predefinita: le sessioni contrassegnate come bot sono nascoste nel pannello 404 (come in tutti gli altri pannelli). Attivalo per includere le scansioni nel pannello 404 a fini di sicurezza; utile per capire che cosa cercano gli aggressori.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2745ffe0c34ed30a04e22f0c526d46f2
+"Form spam honeypot","Honeypot antispam per i moduli",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f350b5dc2d40bd625d854b43e45a4358
+"Add a hidden honeypot field to front-end POST forms","Aggiungi un campo honeypot nascosto ai moduli POST del sito pubblico",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1e2834fa5455ea071a8e00293b9d42c6
+"Adds an invisible field to every POST form on the front end (FormBuilder, LoginRegister, custom forms). People never see it; spam bots fill it in. A filled honeypot flags that visitor's analytics session as a bot (reason ""honeypot""), which the behavioural filter cannot do for multi-page form spam. Works in every tracking mode.","Aggiunge un campo invisibile a ogni modulo POST del sito pubblico (FormBuilder, LoginRegister, moduli personalizzati). Le persone non lo vedono mai; i bot dello spam lo compilano. Un honeypot compilato contrassegna la sessione statistica di quel visitatore come bot (motivo «honeypot»), cosa che il filtro comportamentale non può fare per lo spam dei moduli su più pagine. Funziona in tutte le modalità di tracciamento.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6d5b0771a77bf47539df6e01bb0a77b5
+"Exclude a single form by adding the attribute data-pwna-no-honeypot to its","Escludi un singolo modulo aggiungendo l'attributo data-pwna-no-honeypot al suo tag",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6a51b4c7a02697fddc4c18924e3cc319
+"tag, or list its id below. Superusers are never affected.","oppure indicando il suo id qui sotto. I superuser non sono mai interessati.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,804895b816cca21d368aa67bcffd9d26
+"When the honeypot is filled","Quando l'honeypot è compilato",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8df8a33088b31346226e17507835491e
+"Flag the session as a bot only (recommended — the form still processes normally)","Contrassegna soltanto la sessione come bot (consigliato; il modulo viene elaborato normalmente)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ce81a52d504a5ea6e46484ea41d52899
+"Flag and stop the submission (HTTP 403 before any form processing)","Contrassegna e blocca l'invio (HTTP 403 prima di qualsiasi elaborazione del modulo)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b7d1aad1cdf3c096d265c0c07a28a3a7
+"Blocking also stops the spam itself. Start with ""flag only"" and check the Bot traffic report on the System tab before switching to blocking.","Il blocco ferma anche lo spam stesso. Inizia con «contrassegna soltanto» e controlla il report del traffico dei bot nella scheda Sistema prima di passare al blocco.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6a5d56252d757b1d7cfdf76fe7c9dc1d
+"Honeypot field name","Nome del campo honeypot",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d24652954383703515e6a0504dc14fd4
+"Leave empty to use an automatic, site-specific name. Must not match any real field name in your forms.","Lascia vuoto per usare un nome automatico specifico del sito. Non deve coincidere con alcun nome di campo reale dei tuoi moduli.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c3eddd94f5b67fffa93c9ebd3085c05b
+"Current name:","Nome attuale:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d02e58f44e70eb8795fdea99a4305036
+"Skip forms with these ids","Salta i moduli con questi id",,site/modules/NativeAnalytics/NativeAnalytics.module.php,973048c789a4efe2641612f9c337a1cd
+"Comma-separated form id attributes that must not get the honeypot (for example forms posting to external services).","Attributi id dei moduli, separati da virgole, che non devono ricevere l'honeypot (ad esempio i moduli che inviano a servizi esterni).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,14008a6184c1f065e8529a8a43e5470d
+"General tracking","Tracciamento generale",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ab5da4a6d82cf4c08c77add597a43235
+"Privacy & consent","Privacy e consenso",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2dd4023fdf9530975f61546394669ec2
+"Data retention & performance","Conservazione dei dati e prestazioni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e7bee1efd21e796b12b9fa0d63d1bc4e
+"Filters & exclusions","Filtri ed esclusioni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1119eaaca549e4a64439bf1d10335d2f
+"Bot filtering","Filtro dei bot",,site/modules/NativeAnalytics/NativeAnalytics.module.php,edc9453d8efd4b75e86df2c3c1086a83
+"Form spam protection","Protezione antispam dei moduli",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a3aebd3132ed2e18dd77f8f25b677980
+"Dashboard display","Visualizzazione della dashboard",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e1e16f0619e401db87b49fd309aab7d5
+"Monthly email reports","Report mensili via email",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9786299594ac54cca29bae3c566e5db4
+Advanced,Avanzate,,site/modules/NativeAnalytics/NativeAnalytics.module.php,9b6545e4cea9b4ad4979d41bb9170e2b
+"Raw hits","Visite grezze",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e5daed8332c05313ce677111e6eb4a93
+"Raw events","Eventi grezzi",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1ea5cb899ecb7cfe8fed57369f219490
+"Realtime sessions","Sessioni in tempo reale",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f202e4afae0c3b254a7ca3a57a8d9d17
+Attribution,Attribuzione,,site/modules/NativeAnalytics/NativeAnalytics.module.php,2855b85f4f341561038a216142c10afb
+"Daily aggregates","Aggregati giornalieri",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c73ca9314d3b21e90832285b502b169b
+"Daily totals","Totali giornalieri",,site/modules/NativeAnalytics/NativeAnalytics.module.php,24fc8afeaf6a61ac5cdbf3b9c828afa6
+"Source & technology aggregates","Aggregati di sorgenti e tecnologia",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6f8037e374cb5843a1593ebce4d3406b
+"Event aggregates","Aggregati degli eventi",,site/modules/NativeAnalytics/NativeAnalytics.module.php,107a180617bd5464e3301d41e2aa4615
+"Goal aggregates","Aggregati degli obiettivi",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a861e322d83e19eaeea7b468d7e16195
+"NativeAnalytics: translation ""%1$s"" installed for language ""%2$s"" (%3$d phrases). Phrases you had already translated were kept.","NativeAnalytics: traduzione «%1$s» installata per la lingua «%2$s» (%3$d frasi). Le frasi che avevi già tradotto sono state mantenute.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,f1895553995b6759e0e70c3996936953
+"NativeAnalytics: the module settings were found empty and have been restored from the automatic backup. Please check them once in the module settings.","NativeAnalytics: le impostazioni del modulo erano vuote e sono state ripristinate dal backup automatico. Controllale una volta nelle impostazioni del modulo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,19a84af8ba6de7b00b859870df38cd05
+"All day","Tutto il giorno",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0a59f7d698e7fa553993d16dc5d2faeb
+"Proxy fleet (one user agent, many IPs)","Flotta di proxy (uno user agent, molti IP)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c368d0c128930b97ce20d2a631c7cc8d
+"Too many sessions from one IP","Troppe sessioni da un IP",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fda75eee6b2278b812ba7eae909ddccf
+"404 scanner","Scanner 404",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7449c6a4393b7d81d80801ac169ece90
+"Form honeypot","Honeypot dei moduli",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9227d17af1519396f54cb472a2b616c9
+Other,Altro,,site/modules/NativeAnalytics/NativeAnalytics.module.php,6311ae17c1ee52b36e68aaf4ad066387
+"Traffic trend by day","Andamento del traffico per giorno",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fc98d63b1f0227283d9f7513d10d1b58
+"Traffic by hour for selected day","Traffico orario del giorno selezionato",,site/modules/NativeAnalytics/NativeAnalytics.module.php,597c3baf226060beec65ebc167af1c38
+"Tracked actions by day","Azioni tracciate per giorno",,site/modules/NativeAnalytics/NativeAnalytics.module.php,004268ec7716c94261706ff7497eec61
+Events,Eventi,,site/modules/NativeAnalytics/NativeAnalytics.module.php,87f9f735a1d36793ceaecd4e47124b63
+Uniques,Unici,,site/modules/NativeAnalytics/NativeAnalytics.module.php,1f592570f2351743f28cab90209c1d63
+Sessions,Sessioni,,site/modules/NativeAnalytics/NativeAnalytics.module.php,a9c4b6c9fbd990849d1f128dfc4ed3e7
+"Goal conversions by day","Conversioni degli obiettivi per giorno",,site/modules/NativeAnalytics/NativeAnalytics.module.php,fb30af1fa36226dafc8a93b9e68903ea
+Conversions,Conversioni,,site/modules/NativeAnalytics/NativeAnalytics.module.php,6332798b12e537b25b1c6ad254e14f54
+"Tracking is disabled.","Il tracciamento è disattivato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,932ed302fd56e7921ed1403296eb5aa6
+"The persisted tracking mode is missing or invalid; save the module settings again.","La modalità di tracciamento salvata è mancante o non valida; salva di nuovo le impostazioni del modulo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c3e35bade2407e139eb8d931465d0a28
+"The persisted storage mode is missing or invalid; save the module settings again.","La modalità di archiviazione salvata è mancante o non valida; salva di nuovo le impostazioni del modulo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ef667486b4c5117457fc41a8ab34740d
+"The raw hits table cannot be read.","La tabella delle visite grezze non è leggibile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,64394efe2c45ded26e8eb574cd0f57ee
+"The realtime sessions table cannot be read.","La tabella delle sessioni in tempo reale non è leggibile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4900fb7fc17d03197d1348f774f26400
+"Consent is required but no consent cookie name is configured.","Il consenso è richiesto, ma non è configurato alcun nome per il cookie di consenso.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3f29160780c65406563b457e18d28f5e
+"Browser tracker asset is missing.","Manca il file del tracker per il browser.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,47a2b7b3169da1d03027fed33818f37a
+"No pageviews have been stored yet.","Non è ancora stata salvata alcuna visualizzazione di pagina.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,994ded8aed84b3b2ec215835f094f14e
+"Your current logged-in role is excluded from tracking; this is normal for administrators.","Il tuo ruolo autenticato attuale è escluso dal tracciamento; è normale per gli amministratori.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,143759e6957f1e5724aaef296e9f75e5
+"Visitors sending Global Privacy Control / Do Not Track are not tracked, as configured.","I visitatori che inviano Global Privacy Control / Do Not Track non vengono tracciati, come da configurazione.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,d1ec0c8012e6da8c634ef8ea84befa21
+"Tracking waits for the configured consent cookie.","Il tracciamento attende il cookie di consenso configurato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9444c7c96cd8e2395203ed1a70c0f099
+"Tracking test passed with a warning","Test di tracciamento superato con un avviso",,site/modules/NativeAnalytics/NativeAnalytics.module.php,25c4b8dbae02727a5311c696c12033ec
+"Tracking test passed","Test di tracciamento superato",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b92674bd724f2708bcd2c650ad71a4e2
+"Tracking test failed","Test di tracciamento non riuscito",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3251623ea06c88f3dcb5599200327eae
+Check,Controllo,,site/modules/NativeAnalytics/NativeAnalytics.module.php,060bf2d587991d8f090a1309b285291c
+"Diagnostic completed. If the result dialog did not open automatically,","Diagnostica completata. Se la finestra dei risultati non si è aperta automaticamente,",,site/modules/NativeAnalytics/NativeAnalytics.module.php,38efca75481f01cf905cab3b77527d4a
+"open the result","apri il risultato",,site/modules/NativeAnalytics/NativeAnalytics.module.php,afe7f4cbf31e67dfd6ad0fbf2546439d
+"NativeAnalytics diagnostics","Diagnostica di NativeAnalytics",,site/modules/NativeAnalytics/NativeAnalytics.module.php,17a30b18ca6e82b4c6f4fc6da2ee8a8b
+Close,Chiudi,,site/modules/NativeAnalytics/NativeAnalytics.module.php,d3d2e617335f08df83599665eef8a418
+"A database transaction is already active. Please reload the module settings and run the test again.","Una transazione del database è già attiva. Ricarica le impostazioni del modulo e ripeti il test.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,b72b2c67865979bc0f4ef7765bb047e2
+Database,Database,,site/modules/NativeAnalytics/NativeAnalytics.module.php,e307db07b3975fef922a80d07455ee5e
+"Another database transaction is already active.","Un'altra transazione del database è già attiva.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1385cb2783f537e607cdd450c6cde136
+"Internal endpoint routing test failed for","Il test di instradamento interno dell'endpoint non è riuscito per",,site/modules/NativeAnalytics/NativeAnalytics.module.php,203a283382a56887ddc387ed6172a718
+". The tracking endpoint would not be recognised by NativeAnalytics.",". NativeAnalytics non riconoscerebbe l'endpoint di tracciamento.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e2eee765880a6ce209209ee3209e53db
+"Internal endpoint routing","Instradamento interno dell'endpoint",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ffa5ca6b408ae22e7901762a95a386f3
+"NativeAnalytics did not recognise","NativeAnalytics non ha riconosciuto",,site/modules/NativeAnalytics/NativeAnalytics.module.php,716f99a569c57f93f3d9435690b5031c
+"as its tracking endpoint.","come proprio endpoint di tracciamento.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1b602f28558d0313f611dc10abc8414e
+"NativeAnalytics diagnostic","Diagnostica di NativeAnalytics",,site/modules/NativeAnalytics/NativeAnalytics.module.php,808b06edbcdd493710d22658bd9683a5
+"Database accepted no diagnostic row.","Il database non ha accettato alcuna riga diagnostica.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c228fb763b096d23ca29530bdd50c056
+"Tracking route recognised correctly.","Percorso di tracciamento riconosciuto correttamente.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,db0768fae2d772c879d243ab75bdfb09
+"Raw hits database write","Scrittura delle visite grezze nel database",,site/modules/NativeAnalytics/NativeAnalytics.module.php,02265f818c7e5a42027eb9b58f2e1d7d
+"The diagnostic row could not be verified.","Non è stato possibile verificare la riga diagnostica.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8a22692a68b6de1324aa2331781b66ae
+"Could not construct an absolute endpoint URL for the server-side loopback check.","Non è stato possibile costruire un URL assoluto dell'endpoint per il controllo di loopback lato server.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e25fcfca64efb15335deb40ea15bcd22
+"All core tracking diagnostics passed. The database test row was rolled back and is not included in reports.","Tutti i controlli diagnostici principali del tracciamento sono stati superati. La riga di prova è stata annullata e non compare nei report.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,166986ab78368fad0bfde023b65a971d
+"Public tracking endpoint","Endpoint pubblico di tracciamento",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1c32e01bba17be1cb9e733d8f6db6411
+"Endpoint responded with HTTP","L'endpoint ha risposto con HTTP",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7261c5f55a3772cc5e9abcb95c43c3b9
+"Test write succeeded and was safely rolled back.","La scrittura di prova è riuscita ed è stata annullata in sicurezza.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6c01aee309b5f4da742ea2feed2c36d8
+"Core tracking checks passed. The optional server-to-self public endpoint check could not be confirmed; this does not by itself mean visitor tracking is broken.","I controlli principali del tracciamento sono stati superati. Non è stato possibile confermare dal server stesso il controllo facoltativo dell'endpoint pubblico; questo da solo non significa che il tracciamento dei visitatori sia guasto.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4d8b4f3a42b222192ceb6397bbf097a5
+"Optional loopback check returned","Il controllo di loopback facoltativo ha restituito",,site/modules/NativeAnalytics/NativeAnalytics.module.php,0578483e2d69825613f80527fa0b963f
+". Hosting, DNS, SSL, reverse proxy, Cloudflare/WAF, or firewall rules can block server-to-self requests.",". Hosting, DNS, SSL, un reverse proxy, Cloudflare/WAF o regole del firewall possono bloccare le richieste del server verso se stesso.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,307181bf8fabbb89a28fea6f020e976f
+"Diagnostic execution","Esecuzione della diagnostica",,site/modules/NativeAnalytics/NativeAnalytics.module.php,c44bbc07f9f637bd524b807070d0990a
+"The test stopped because an exception occurred.","Il test si è interrotto perché si è verificata un'eccezione.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,29b259c906b2382885d9931c1b827d5f
+Analytics,Statistiche,,site/modules/NativeAnalytics/NativeAnalytics.module.php,a768caa988605a2846599cf7e2d0c26a
+views,visualizzazioni,,site/modules/NativeAnalytics/NativeAnalytics.module.php,59a14a5786fe7a105d780bb1e1e2b21b
+uniques,unici,,site/modules/NativeAnalytics/NativeAnalytics.module.php,7e04fd5198362716832d3cad3ee3ef39
+"Current visitors","Visitatori attuali",,site/modules/NativeAnalytics/NativeAnalytics.module.php,65258085a71e61aac8381025a1f6bc88
+active,attivi,,site/modules/NativeAnalytics/NativeAnalytics.module.php,c76a5e84e4bdee527e274ea30c680d79
+window:,finestra:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,60c73f930258bff8d7f2a3ae560bb4d7
+min,min,,site/modules/NativeAnalytics/NativeAnalytics.module.php,d8bd79cc131920d5de426f914d17405a
+"in 30 days","in 30 giorni",,site/modules/NativeAnalytics/NativeAnalytics.module.php,bf285e1e79811c74fa51c9ad048ef463
+"page ID","ID pagina",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ab2d36ca858b0c2759b1e254644f75fc
+"Open full analytics","Apri le statistiche complete",,site/modules/NativeAnalytics/NativeAnalytics.module.php,194144e17be4f6e79b9f0f98cbf8a22d
+Views,Visualizzazioni,,site/modules/NativeAnalytics/NativeAnalytics.module.php,ed4832a84ee072b00a6740f657183598
+"No data yet.","Ancora nessun dato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2ad26ed3fcd05ffc1b00fdaf4f2dacb2
+Slot,Posizione,,site/modules/NativeAnalytics/NativeAnalytics.module.php,9234cc57c43f272b55a94b0069fe62d1
+"NativeAnalytics: You do not have permission to send test reports.","NativeAnalytics: non hai il permesso di inviare report di prova.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2699d6bffd73e008a648814625809fae
+"NativeAnalytics: Security token expired. Please try again.","NativeAnalytics: il token di sicurezza è scaduto. Riprova.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,71e5f55c94446fdcc428c093effaa64f
+"NativeAnalytics: You do not have permission to run maintenance.","NativeAnalytics: non hai il permesso di eseguire la manutenzione.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e702238c6148f3cdb592052172c372e7
+"NativeAnalytics: Cleanup complete. Removed %s old raw rows.","NativeAnalytics: pulizia completata. Rimosse %s vecchie righe grezze.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8b7c6c51cbaed2b333f006cde95378f8
+"Tables rebuilt to reclaim disk space.","Tabelle ricostruite per recuperare spazio su disco.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,973d645352b8faf1fc3cecda1d425e0b
+"NativeAnalytics: Tables rebuilt. Freed space returned to the filesystem.","NativeAnalytics: tabelle ricostruite. Lo spazio liberato è stato restituito al file system.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,11351a88452d0cb2f05e8e4656f15c90
+"NativeAnalytics: Maintenance failed:","NativeAnalytics: manutenzione non riuscita:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,cf1bd68068c2f74b67b8e5908b136644
+"NativeAnalytics: Test report was not sent because no valid monthly report recipient email address is configured.","NativeAnalytics: il report di prova non è stato inviato perché non è configurato alcun indirizzo destinatario valido per il report mensile.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5ec5735c893cb8acd26d66275a66dddd
+"NativeAnalytics: Test monthly report sent to","NativeAnalytics: report mensile di prova inviato a",,site/modules/NativeAnalytics/NativeAnalytics.module.php,386e7234acc76a507f10ae12ef4bf854
+"NativeAnalytics: Test report could not be sent. Please check your WireMail/SMTP configuration.","NativeAnalytics: non è stato possibile inviare il report di prova. Controlla la configurazione WireMail/SMTP.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,64493e8c80ea67085d6d27929662e894
+"NativeAnalytics: Test report failed:","NativeAnalytics: report di prova non riuscito:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,462737a05c6e2daae59197137c876b89
+"The previous calendar month has no recorded data yet, so this test/preview uses the current month to date.","Il mese solare precedente non ha ancora dati tracciati, quindi questa prova/anteprima usa il mese in corso fino a oggi.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7dcec874baf042465ec3a8e7e6675b27
+"The previous calendar month has no recorded data yet, so this test/preview uses the last 30 days.","Il mese solare precedente non ha ancora dati tracciati, quindi questa prova/anteprima usa gli ultimi 30 giorni.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8b049555fe06eac0ee02c6290fe46dae
+"No analytics data was found for the previous calendar month, current month, or last 30 days yet.","Non sono ancora stati trovati dati statistici per il mese solare precedente, il mese in corso o gli ultimi 30 giorni.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6d487eb6459c5b6a943e38f7d8a8633d
+"NativeAnalytics monthly report -","Report mensile di NativeAnalytics -",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5207f0ee2afc90154349e4cc77d53ee1
+"ProcessWire site","Sito ProcessWire",,site/modules/NativeAnalytics/NativeAnalytics.module.php,8608d59e572e025a2bba4dc5f5dbb8ca
+"External URL (","URL esterno (",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6e51ed72d5ac21cabb07e1998b2df7c4
+"External URL","URL esterno",,site/modules/NativeAnalytics/NativeAnalytics.module.php,48b6dc1949d063860c1765ebd06bbc95
+"NativeAnalytics monthly report","Report mensile di NativeAnalytics",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1331315538ed6c37efe9df37a5aeaed2
+"This is a manually sent test report. The normal monthly send marker was not updated.","Questo è un report di prova inviato manualmente. L'indicatore del normale invio mensile non è stato aggiornato.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a79224790ea657a2d4f8c714c838a514
+"Page views","Visualizzazioni di pagina",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7664a37e0cc56aaf39aebf2edbd3f98e
+"Unique visitors","Visitatori unici",,site/modules/NativeAnalytics/NativeAnalytics.module.php,10965b2740f42ad4887932c35cee26ab
+"Current 404 hits","Errori 404 attuali",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3fb4893991101077e73f6f3bad13486b
+"Avg. pages/session","Pagine/sessione in media",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7b83aac7cfc8819dcb9e3036b1eed180
+"Single-page rate","Tasso di pagina singola",,site/modules/NativeAnalytics/NativeAnalytics.module.php,3d5a3b46806749c5579997a2924863c6
+"Event sessions","Sessioni con eventi",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ad4aa4808f41db5d67eb78666295590c
+"Top pages","Pagine principali",,site/modules/NativeAnalytics/NativeAnalytics.module.php,4c9b107f05880efa0324e7d7f347a44f
+Page,Pagina,,site/modules/NativeAnalytics/NativeAnalytics.module.php,193cfc9be3b995831c6af2fea6650e60
+"Top referrers","Principali referrer",,site/modules/NativeAnalytics/NativeAnalytics.module.php,aa568e3f27b9b1436bcdd5169f1c032e
+Referrer,Referrer,,site/modules/NativeAnalytics/NativeAnalytics.module.php,b6f05e5ddde1ec63d992d61144452dfa
+"Channels (first-touch sessions)","Canali (sessioni di primo contatto)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2efc5443eeb6022bf35f1db39cff956f
+Channel,Canale,,site/modules/NativeAnalytics/NativeAnalytics.module.php,781dc97dc62331eec3ea9ec4373a3ca8
+"Top engagement events","Principali eventi di coinvolgimento",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1334897c9f9a980e76929cb333696e3d
+Group,Gruppo,,site/modules/NativeAnalytics/NativeAnalytics.module.php,03937134cedab9078be39a77ee3a48a0
+Event,Evento,,site/modules/NativeAnalytics/NativeAnalytics.module.php,a4ecfc70574394990cf17bd83df499f7
+"Label / target","Etichetta / destinazione",,site/modules/NativeAnalytics/NativeAnalytics.module.php,72d047eaa93199b2ba79980ea5839057
+"Open full analytics dashboard","Apri la dashboard completa delle statistiche",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ab83143b3a623f9827964cb6f22aca13
+"No data for this period.","Nessun dato per questo periodo.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5b531689659606d1ad7d288cf7ca732c
+"Page views:","Visualizzazioni di pagina:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2afe7a8e787e064e33a3ac2fb620c6e3
+"Unique visitors:","Visitatori unici:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e2bfc586be399c042b45eb20f233a8a5
+Sessions:,Sessioni:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,eb4648f31fb568ed490c3eec49a4521a
+Events:,Eventi:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,694c09f956ea387b3785dcceee21834c
+"Avg. pages/session:","Pagine/sessione in media:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,39b4fcd37d3f5ae3268288149325cc49
+"Single-page rate:","Tasso di pagina singola:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,9bdacd71a5ba73c1be568abf76bebb05
+"Top pages:","Pagine principali:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,299557132f2e98253689c3aafbad5040
+"- No data","- Nessun dato",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a616d869b558b77ef93b8cd969b13f44
+"Top referrers:","Principali referrer:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,14f334d8ccacd9b138613218beff8041
+"Channels (first-touch sessions):","Canali (sessioni di primo contatto):",,site/modules/NativeAnalytics/NativeAnalytics.module.php,e7be81e7935b1c91691e401274161b98
+"Top engagement events:","Principali eventi di coinvolgimento:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,59a9e454d9624871097e902d6c7881c8
+"Open full analytics dashboard:","Apri la dashboard completa delle statistiche:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2ee43df9736ec7ade71d1f92e0c4d8bc
+"Leave this field empty","Lascia vuoto questo campo",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7a48423600a8de29f11cbb04c8e23fb5
+"NativeAnalytics is not available.","NativeAnalytics non è disponibile.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4733586019d3a3cb2a87ad1befef550c
+"Traffic trend","Andamento del traffico",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f5aa2489764c6e4f92018333abc6c5ce
+"Daily totals for the selected period.","Totali giornalieri del periodo selezionato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fb43a8e8a8bd9d81044e122e6ce895b0
+"Traffic trend by day","Andamento del traffico per giorno",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fc98d63b1f0227283d9f7513d10d1b58
+"Traffic by hour","Traffico orario",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cac9c823feae380d1c9f8ba9537575b9
+"Hover a point to see the hour, views, uniques and sessions for the last day in the selected range.","Passa il mouse su un punto per vedere ora, visualizzazioni, unici e sessioni dell'ultimo giorno dell'intervallo selezionato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e112fac37d352329357ef4b8f5bb1563
+"Traffic by hour for selected day","Traffico orario del giorno selezionato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,597c3baf226060beec65ebc167af1c38
+"Top pages","Pagine principali",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4c9b107f05880efa0324e7d7f347a44f
+Page,Pagina,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,193cfc9be3b995831c6af2fea6650e60
+Views,Visualizzazioni,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ed4832a84ee072b00a6740f657183598
+Uniques,Unici,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1f592570f2351743f28cab90209c1d63
+Sessions,Sessioni,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a9c4b6c9fbd990849d1f128dfc4ed3e7
+"Top landing pages","Principali pagine di ingresso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,48fdc21d3df8345380081eab969bc8cd
+"Landing page","Pagina di ingresso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a06ed1d01726e0a0b87a748fcb0e99f7
+"Sessions started","Sessioni iniziate",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,21375c80c408078b82a793c75a415cb5
+"Top exit pages","Principali pagine di uscita",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cff2cdfc4fe4b9ffc80f55ef3cae43d8
+"Exit page","Pagina di uscita",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,34a91cd264bd2b7a0dac192618f24780
+"Sessions ended","Sessioni terminate",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0702bf2853d55e0ab9113cb24613e16a
+"Engagement trend","Andamento del coinvolgimento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1894ddea44a8f98fe9254d5d437406d3
+"Tracked actions over time for the selected period.","Azioni tracciate nel tempo per il periodo selezionato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6a9650795fdb5b097d42ec5c4927252a
+"Tracked actions by day","Azioni tracciate per giorno",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,004268ec7716c94261706ff7497eec61
+Events,Eventi,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,87f9f735a1d36793ceaecd4e47124b63
+"Top tracked actions","Principali azioni tracciate",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f8009370db5afb92747b8210a279cd6c
+Action,Azione,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,004bf6c9a40003140292e97330236c53
+"Unique visitors","Visitatori unici",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,10965b2740f42ad4887932c35cee26ab
+"Top action targets","Principali destinazioni delle azioni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0b84dbe148f5fc8b9603a7b75279ca1e
+Target,Destinazione,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c41a31890959544c6523af684561abe5
+Group,Gruppo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,03937134cedab9078be39a77ee3a48a0
+"Top form submits","Principali invii di moduli",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ff77107aa0bfa074775b7d9da042bfb2
+"Top downloads","Principali download",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2bd763abfa86376cac525e8f66a46888
+"Top contact clicks","Principali clic di contatto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,252733640e66a276e86d3d70158c8742
+"Goals and conversion rates","Obiettivi e tassi di conversione",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1caaf89c5c8ac85ec9c60d06333f711d
+Goal,Obiettivo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,12c74214cb4c18cf36d885303d6aa2e1
+Rule,Regola,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ab7a485ebe75b6dd7243ad719f23c7de
+Type,Tipo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a1fa27779242b4902f7ae3bdd5c6d508
+Conversions,Conversioni,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6332798b12e537b25b1c6ad254e14f54
+Rate,Tasso,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,dcb66ff6e4a2517ade22183779939c9d
+"Channels (first-touch sessions)","Canali (sessioni di primo contatto)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2efc5443eeb6022bf35f1db39cff956f
+Channel,Canale,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,781dc97dc62331eec3ea9ec4373a3ca8
+"Campaigns (first-touch sessions)","Campagne (sessioni di primo contatto)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1531f9e4542e10a43f7c10112f69ea63
+Campaign,Campagna,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f00a1d99f6f47917006e88a803ecde1f
+"Top referrers","Principali referrer",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aa568e3f27b9b1436bcdd5169f1c032e
+Referrer,Referrer,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b6f05e5ddde1ec63d992d61144452dfa
+"Internal search terms","Termini della ricerca interna",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c45d32d79c18518136319ca665d4643b
+"Search term","Termine di ricerca",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,90868bb81c8f0bb2172bfe537c0be674
+"Campaigns / UTM traffic","Campagne / traffico UTM",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a2a2574b34948a551406e5003a466ca2
+"404 pages","Pagine 404",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,32ada7f2e41ffd47e8c1f9ec10e318ac
+"Missing path","Percorso mancante",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,34d74f8ecaba4ee1fa10c4356fcdc71f
+Hits,Visite,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b69df945ae986e6b1882cdc87ad19617
+Browsers,Browser,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e30a7ddbf46e9a12a9d9cfebd31fe25a
+Browser,Browser,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ef15fd2f45e6bb5ce57587895ba64f93
+Devices,Dispositivi,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c03ca67dda321195d74c951097f240c6
+Device,Dispositivo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e0ac20adce6ffee48c7151b070aa5737
+"Operating systems","Sistemi operativi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,43574ab73a6cbc674506ff003387dcb1
+OS,SO,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,17bc10091293fdc562a6db69940ee924
+"ZipArchive is required for DOCX export.","Per l'esportazione DOCX è necessario ZipArchive.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,699166913c380279b019fdad1ba9a5be
+"NativeAnalytics report","Report di NativeAnalytics",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b031110b18d9d3b0c5bdea2a332bbbdf
+Generated:,Generato:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8b6fdd5b434d04ce300ef90054532431
+Range:,Intervallo:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,75954a3c6f2ea54cb9dff249b6b5e8e6
+Filters:,Filtri:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,60266302eeda2ac9775c3a2036ae25ca
+Summary,Riepilogo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,290612199861c31d1036b185b4e69b75
+Views:,Visualizzazioni:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f50ba0cbb0ed84ca07de2f48b1c3d935
+"Unique visitors:","Visitatori unici:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e2bfc586be399c042b45eb20f233a8a5
+Sessions:,Sessioni:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,eb4648f31fb568ed490c3eec49a4521a
+"Avg pages / session:","Pagine / sessione in media:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cddb1e0d83e62585f1d13e5ea25fa370
+"Single-page rate:","Tasso di pagina singola:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9bdacd71a5ba73c1be568abf76bebb05
+"Tracked actions:","Azioni tracciate:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4b5873f34b5dbe419d51856efb8f4e6b
+"Action sessions:","Sessioni con azioni:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b53726bbf38ff1c012ac2b6f23a30881
+Comparison,Confronto,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f6c0e3a1c3cfabd32ae8d3ae741fcf0a
+"Compared against:","Confrontato con:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ea01b33902db3a3c77849c50bf54c6b4
+"No data.","Nessun dato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,624fbdb217a884ee3c8bba470f67960c
+"| views","| visualizzazioni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e787ab3eac3ac99de598c5ecb3228d66
+"| sessions","| sessioni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,793645ce36b666848dcc71e5e16d8c1f
+"| hits","| visite",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d5f715a49008e1eda60f32038c7279d4
+"| events","| eventi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,26f4226c9a967e5f47a6e2a334c6a957
+"Goal saved.","Obiettivo salvato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cba04c73b94ac6da31cacbc5a0c0de1e
+"Goal deleted.","Obiettivo eliminato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d3b03751aaa1e749c8d331abd1369927
+"Funnel updated.","Funnel aggiornato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f9661b4b41feea3ad79e2664a69e1d27
+"Rebuilt today's aggregate data.","Gli aggregati di oggi sono stati ricostruiti.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a35916cff9656c537f9d8a488bc39924
+"Rebuilt yesterday's aggregate data.","Gli aggregati di ieri sono stati ricostruiti.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,796c27c98e79eed6991952427d5fcc75
+"Old raw hits purged.","Vecchie visite grezze eliminate.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b996598c2bf7013b7ffa04895a8d6081
+"Old raw events purged.","Vecchi eventi grezzi eliminati.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,27e4177a3f6408b06ae31469f435835e
+"Old realtime sessions purged.","Vecchie sessioni in tempo reale eliminate.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,637cb4ed7b102e80900d7d467f20b2f5
+"Cleaned up %d resolvable 404 record(s) — these paths now redirect to valid pages.","Ripuliti %d record 404 risolvibili; quei percorsi ora reindirizzano a pagine valide.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ce3e5557872e6b35a83912901b70f978
+"No resolvable 404 records found.","Nessun record 404 risolvibile trovato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8a9397b3c0af4e3b1d2270b37b8cc9f3
+"Cleaned up %d suspicious probe record(s) from analytics data.","Ripuliti %d record di scansioni sospette dai dati statistici.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,af4891add7c90bf38b3c9587e320f667
+"No suspicious probe records found.","Nessun record di scansioni sospette trovato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8afb9e4e61386d768de4a38cc42997b1
+"IP blocked. This visitor will no longer be tracked.","IP bloccato. Questo visitatore non verrà più tracciato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,277a78a4b62c5c5e3fc26b2314dd8d11
+"Invalid IP hash.","Hash IP non valido.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,75985281331b493347ddad5a82a7b63b
+"All analytics data has been reset.","Tutti i dati statistici sono stati azzerati.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1745cd7f3513d3c385ce592b15411772
+"Last %d days","Ultimi %d giorni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1fa82730208e5e11b520e7a6e14fc143
+Sponsor,Sostieni,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5915d4c5183979ccb3e37a6c2a861583
+"Module settings","Impostazioni del modulo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1a11db3d2781e8ee1401eab17b296b6a
+"Module folder","Cartella del modulo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c4178449bf614ef36a3d6ca89aff2b3f
+"Raw hits rows","Righe delle visite grezze",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,295745e211ddda6419b530bafde7f145
+"Realtime sessions rows","Righe delle sessioni in tempo reale",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9520176b58874883c471966c580d38ad
+"Daily aggregate rows","Righe degli aggregati giornalieri",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,44df0973bf383cd12d024cae555d32d4
+"Tracked events rows","Righe degli eventi tracciati",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e70075c248dec22392d61727d9ac7662
+"Event aggregate rows","Righe degli aggregati degli eventi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,363424fcf5c697224355876a50a2713f
+"Configured goals","Obiettivi configurati",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a53710ca627f096357aa36c9dfcb2196
+"Goal aggregate rows","Righe degli aggregati degli obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9105e7515e2fff5a0f58c4f8cebea5a7
+"Last raw hit","Ultima visita grezza",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,141577880bfdb00448b61415e9ce4738
+"Last realtime session","Ultima sessione in tempo reale",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0d7ec505a2ffb62f6a9eb522979e4a4e
+"Last tracked event","Ultimo evento tracciato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ed594a117c8be3f302a84561363a87de
+Diagnostics,Diagnostica,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,36b64aad8a26246fe3ad4116a2b6f289
+Check,Controllo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,060bf2d587991d8f090a1309b285291c
+Value,Valore,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,689202409e48743b914713f96d93947c
+"The From and To fields override the quick range dropdown for the main analytics view.","I campi Dal e Al sostituiscono il selettore rapido dell'intervallo nella vista principale delle statistiche.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ef4137def41cea031815bd5247a74d6b
+"Overview filters help","Aiuto sui filtri della panoramica",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bbdab556fa064e0193ed1d101f1c0a7b
+"Quick range","Intervallo rapido",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2bd8cfdf5a212d0dc0bca703e59ee2b1
+From,Dal,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5da618e8e4b89c66fe86e32cdafde142
+To,Al,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e12167aa0a7698e6ebc92b4ce3909b53
+"Page ID","ID pagina",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,30722aa4ee66bd5b06a4abe892c9e963
+"Find page","Cerca pagina",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,86729bbd6da53adc45e47d4f90f86c82
+Template,Template,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,278c491bdd8a53618c149c4ac790da34
+"All templates","Tutti i template",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d4e3a3afd7f0073d8b3967cf2995edc9
+Apply,Applica,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9639e32cab248434a17ab32237cb3b71
+"Refresh now","Aggiorna ora",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f28302b7af1cc1446eae9eca7d18a5f4
+Export,Esporta,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0095a9fa74d1713e43e370a7d7846224
+"Full report","Report completo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a102fb622383b0fbcd07de47a4f142c3
+"Export PDF (all data)","Esporta PDF (tutti i dati)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,127191c67dd2eb5f3699db903dcf379a
+"Export DOCX (all data)","Esporta DOCX (tutti i dati)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a3afefa417b5a993a39c9853d328a32a
+"CSV by section","CSV per sezione",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fba0cda8a71229f8e5a9ec48e7041a82
+"Pages CSV","CSV delle pagine",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8c648b3c34241c1e0ee24756890355cc
+"Referrers CSV","CSV dei referrer",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7aad482242af88a03aed81ff93fa26d8
+"404 pages CSV","CSV delle pagine 404",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,79f6bda6ed249c4f8da1222847adeb6a
+"Events CSV","CSV degli eventi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,29e7e555b38103d9ad18b4f46141833d
+"Range: %s","Intervallo: %s",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4bd6a1545a9ad0640ab1938218befbd1
+"Days up to %s are older than the raw data retention and come from daily aggregates (visitors and sessions are added up per day). Landing/exit pages, session quality, campaigns and 404 paths cover the newer days only; so do reports filtered by page or template in Sources and System.","I giorni fino al %s sono precedenti alla conservazione dei dati grezzi e provengono dagli aggregati giornalieri (visitatori e sessioni sono sommati per giorno). Pagine di ingresso/uscita, qualità delle sessioni, campagne e percorsi 404 coprono solo i giorni più recenti; lo stesso vale per i report filtrati per pagina o template in Sorgenti e Sistema.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7bd486bd6daa3de89968571548894678
+"Quick compare buttons apply ready-made period pairs. Use From and To only when you want a custom main period, then choose how it should be compared.","I pulsanti di confronto rapido applicano coppie di periodi già pronte. Usa Dal e Al solo se vuoi un periodo principale personalizzato, poi scegli con che cosa confrontarlo.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f1693b52c97564153b56df13465bd07c
+"Compare help","Aiuto sul confronto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f7e4f5db3b4b4f666ecbc0e2667c7912
+"Compare against","Confronta con",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,29adf067afc28f2ca97ac06e5e9b9880
+"Previous period","Periodo precedente",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,97bf2dbc7a13706eeb1eac149bd2d130
+"Same period last year","Stesso periodo dell'anno scorso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e3e25d4791d61240381d52c41767aec0
+"No comparison","Nessun confronto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5b51224ae8bcca74e4169ade111deb72
+"Apply comparison","Applica il confronto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3f5b864f09b5402930d286a7d9dc6bd3
+"Selected period:","Periodo selezionato:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b97cf1acf8bfd5cc652da9e72e4293fd
+"Compared with:","Confrontato con:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0c4b33210824c3399eb551e9ce4422df
+"Quick compare","Confronto rapido",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7297fa16c79dc1a945372336328b1cab
+"Last 30 days","Ultimi 30 giorni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2557491405dd96ce43f55a3133cfd1fe
+"Last 90 days","Ultimi 90 giorni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a369a30db898552a1967dc4030dc4d5f
+"Last 365 days","Ultimi 365 giorni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ecf6f144d43282e8e1640cb3b2283c8d
+"Last 7 days","Ultimi 7 giorni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4e6251a059b431419f7090d66bcdc372
+"Last 7 vs previous 7","Ultimi 7 vs 7 precedenti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,938879d3bf0ce8715d3baca62467b242
+"Last 30 vs previous 30","Ultimi 30 vs 30 precedenti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,42d63400adbddab0adc221f7b7ef9733
+"Month to date vs previous period","Mese in corso vs periodo precedente",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2d9f1cdc4591f43100b037313d3025cd
+"Year to date vs last year","Anno in corso vs anno scorso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4347edbb95b71659153bf9db39e6566f
+"Engagement data","Dati di coinvolgimento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4e69145b25705332a668da2a46a6a322
+"Tracking helper","Assistente al tracciamento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4ca78f216eaee1a26bd75f4335c81465
+Overview,Panoramica,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3b878279a04dc47d60932cb294d96259
+Engagement,Coinvolgimento,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f034ccfdba0f830ec14d37f73be77578
+Goals,Obiettivi,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d93302eabf22ebf309dffabfe626a2d5
+Funnel,Funnel,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3d9f1d3463ae4fabc0f18e3f47e7a9b4
+Compare,Confronta,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7eece51cf3938103677db7a5051ef8f5
+Sources,Sorgenti,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fb61758d0f0fda4ba867c3d5a46c16a7
+Content,Contenuti,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f15c1cae7882448b3fb0404682e17e61
+System,Sistema,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a45da96d0bf6575970f2d27af22be28a
+"%s (same period last year)","%s (stesso periodo dell'anno scorso)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f9c2f08b0469c0b29a58eba1986219d4
+"%s (previous period)","%s (periodo precedente)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,46418a037045b91e6715c4da91a2a269
+"Goals turn tracked actions into conversions","Gli obiettivi trasformano le azioni tracciate in conversioni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aefcf3e89742d08cccbc600197fcf5ab
+"Use Goals when a normal page view or engagement event means business value: a submitted form, a booking button click, a downloaded price list, a phone/email click, or a visit to a thank-you page.","Usa gli obiettivi quando una visualizzazione di pagina o un evento di coinvolgimento ha un valore commerciale: modulo inviato, clic sul pulsante di prenotazione, listino prezzi scaricato, clic su telefono/email o visita alla pagina di ringraziamento.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2dbbe241aedc58dfe9f7b1ae42361fe9
+"Choose an event or page rule","Scegli una regola di evento o di pagina",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3019351b40693e3b1351a77f9861e6e1
+"NativeAnalytics counts matching conversions","NativeAnalytics conta le conversioni corrispondenti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,77c1b925b6144849be12a09c4166cac5
+"Rate = conversions / sessions or visitors","Tasso = conversioni / sessioni o visitatori",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b73a45d6cf5b1b3ef453a3249f873955
+"Goal examples","Esempi di obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5750817646e828be546ca141f599459b
+"Start with one or two important conversions. You can always add more later.","Inizia con una o due conversioni importanti. Potrai sempre aggiungerne altre in seguito.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ef7000e16ad023c3a4ccffe2f1ae891a
+"Contact form conversion","Conversione del modulo di contatto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3b79ec38ee032cf08637ea796119bda3
+"Goal type: Event based","Tipo di obiettivo: basato su evento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,daed5333fca80cec6e6ec4cfe0925b22
+"Event group:","Gruppo dell'evento:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b2b039a2547a6bacdce6abf805207236
+"Event name:","Nome dell'evento:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b502be044a081c18edeeab5c8cc3fdb2
+"Important CTA click","Clic su un CTA importante",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aa58e1a7445ef4db3111dfa47b5bdcb7
+"Event name: your","Nome dell'evento: il tuo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,92c66f3d9f89553bb7ef6edaabf48d83
+"Thank-you page","Pagina di ringraziamento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,259ae024ef8d78ad8b00e713813608ae
+"Goal type: Page/path based","Tipo di obiettivo: basato su pagina/percorso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5bc328ad6a61b64416f6bea6f5f512ff
+"Page/path contains:","La pagina/il percorso contiene:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,30a12fa6e7f1f7e0b71eadb9ed3381c8
+"or your confirmation page path","oppure il percorso della tua pagina di conferma",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c047e1cf2a0242aed7478715e2dbbd5f
+"Goal definitions","Definizioni degli obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d1590a3e9e0bd83d80f6d51be8ddbe9d
+"Active goals","Obiettivi attivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,33cc70e4090dd459bbeaa5b06aac5663
+"Included in reports","Inclusi nei report",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cbd12482c053d0b33bd76116312f7905
+"Goal conversions","Conversioni degli obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,40f9f9ba95ca10e7cb2abef8a268b5a9
+"Matching events/page hits","Eventi/visualizzazioni corrispondenti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d16047cca68c39f99a48544cb0f22cb9
+"Goal sessions","Sessioni con obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,af6c8a2e820d8732edb778bd5997a50a
+"Sessions matched by active goals","Sessioni corrispondenti a obiettivi attivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,04aeb5b2b4e66511a8a13b2320aa56df
+"Best rate","Tasso migliore",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,62b231fd92cf489ffb79f524b0e73166
+"Highest conversion rate","Tasso di conversione più alto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,63a4198b063fb01033efc52bbe8af804
+"Goal trend","Andamento degli obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2915c7aa0cec744cdb7e268b88d901d4
+"No goals configured yet. Create your first event-based or page/path-based goal below, then conversions will appear here.","Non ci sono ancora obiettivi configurati. Crea qui sotto il tuo primo obiettivo basato su evento o su pagina/percorso e le conversioni compariranno qui.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4229ba855ba6c01799ea33d939e0e2b6
+"All configured goals are inactive. Activate at least one goal to include it in conversion reports.","Tutti gli obiettivi configurati sono inattivi. Attivane almeno uno per includerlo nei report di conversione.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,28b8ae63028251ba69ea8add4b8028fb
+"No goal conversions found in the selected date range yet. The trend chart will appear as soon as one of the active goal rules matches a tracked event or page hit.","Ancora nessuna conversione di obiettivi nell'intervallo di date selezionato. Il grafico dell'andamento comparirà non appena una delle regole attive corrisponderà a un evento tracciato o a una visualizzazione di pagina.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f6ad1aa3e757e8405857ece2219336e4
+"Daily goal completions for active goals in the selected period.","Obiettivi completati per giorno per gli obiettivi attivi nel periodo selezionato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3ce72314ca39b4a23c5a111f320bbc1c
+"Goal conversions by day","Conversioni degli obiettivi per giorno",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fb30af1fa36226dafc8a93b9e68903ea
+"Untitled goal","Obiettivo senza titolo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,af255ada15ed3744bb4f55a69844651b
+Event,Evento,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a4ecfc70574394990cf17bd83df499f7
+"% of","% di",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2a98cb3dfc20fa34abc9e072ab44d89f
+"No goals configured yet.","Non ci sono ancora obiettivi configurati.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f9d0447b39c0523fa1d711de79cd48c3
+"Path contains","Il percorso contiene",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e96e21cafb4d1ac66c5eb0b9a7452575
+"No page/path rule yet","Ancora nessuna regola di pagina/percorso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,589b1305bbd429ad274ed28ebf336217
+"Group =","Gruppo =",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5a083a65e6f5221a07f44855da68bc78
+"Event =","Evento =",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f7d291744cfe6885051a5435fc9f0423
+"Label contains","L'etichetta contiene",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ce43937155c8c8b3fd3c298b3a269e73
+"Target contains","La destinazione contiene",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,de9c5b38e0feb680f7f0ac0b2347fbf5
+"No event rule yet","Ancora nessuna regola di evento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0a43d1c72890f2513eacd3bd9cf4b29c
+"Conversion funnel","Funnel di conversione",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,baf11db266afa3925e81bf7c7d3c0b1c
+"Define an ordered list of steps — one per line — to see how many sessions move from one step to the next within the selected date range. A session counts for a step only if it reached it after the previous step. The date range above applies; the page/template filters do not.","Definisci un elenco ordinato di passaggi (uno per riga) per vedere quante sessioni passano da un passaggio al successivo nell'intervallo di date selezionato. Una sessione conta per un passaggio solo se lo ha raggiunto dopo il passaggio precedente. Si applica l'intervallo di date indicato sopra; i filtri per pagina/template no.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cb76326f3e9b55dd8a3118136b9a7634
+"Funnel steps","Passaggi del funnel",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ea7023bf762dd2204db58ea683f2357d
+"One step per line. Page steps:","Un passaggio per riga. Passaggi di pagina:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4fde242c2376aad0d035e447d6701597
+"(prefix). Event steps:","(prefisso). Passaggi di evento:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9ab4bdbed579379aef9f1f6a841aaf8d
+". Prefix any line with",". Anteponi a qualsiasi riga",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2a0e0501cfeab6dac9896a3fc1942974
+"for a custom label. Page and event steps can be mixed. Up to 8 steps.","per un'etichetta personalizzata. I passaggi di pagina e di evento possono essere mescolati. Fino a 8 passaggi.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b10b7cc2a17273751674f34873ddae0b
+"Save &amp; run funnel","Salva ed esegui il funnel",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e301d62c318d23473d6abec6647fe626
+"Add at least two steps above to build a funnel.","Aggiungi almeno due passaggi qui sopra per creare un funnel.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aae0b6cadaebbd6006466653001b238b
+"No sessions matched the first step in this date range. Check the paths against your Top pages, and remember paths are stored without query strings when that option is enabled.","Nessuna sessione ha corrisposto al primo passaggio in questo intervallo di date. Confronta i percorsi con le tue pagine principali e ricorda che i percorsi vengono salvati senza query string quando l'opzione è attiva.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9b4a0841bea2ae9590d7dcf267dd56ac
+"sessions ·","sessioni ·",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bc96d947149ee8498956a9624d924d62
+"% of start","% dell'inizio",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,095089e7e44901be0d3461fd5b5ede70
+"Overall completion:","Completamento complessivo:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f8c9ba210cc16d72cba2f4b330968a9a
+"of the",delle,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,30411b7aef3e6c5c62611fa63e5c95be
+"sessions that entered step 1 reached the final step.","sessioni entrate nel passaggio 1 hanno raggiunto l'ultimo passaggio.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3ca94a0d87c9f11e6a31410120564750
+Step,Passaggio,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,48c7c41b72e1d678923ce3571aa65b2d
+"% from previous","% del precedente",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8c33a9f8e6a5c3150c6605aeb3383147
+Drop-off,Abbandono,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6f4eb78bf854bae1fa0c2417f7ce5ed4
+"Goal setup","Configurazione degli obiettivi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0cef7bfb4965dad5e80a5e0e53174375
+"You need the nativeanalytics-manage permission to create or edit goals.","Ti serve il permesso nativeanalytics-manage per creare o modificare gli obiettivi.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,805e9d5f9b01d3d7fc2739f9075fbc33
+"Create goals from existing NativeAnalytics events or from thank-you / confirmation page paths. Use the quick setup and recent tracked values to avoid typing when possible. You can still type custom values into every field.","Crea obiettivi a partire da eventi NativeAnalytics esistenti oppure da percorsi di pagine di ringraziamento / conferma. Usa la configurazione rapida e i valori tracciati di recente per ridurre la digitazione. Puoi comunque inserire valori personalizzati in ogni campo.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2140cf389a785dab2cccbaa6260e4d25
+"Create a new goal","Crea un nuovo obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fc4b2da87822c5242fb71f1d2f5ec899
+(inactive),(inattivo),,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,19c7e771eb67fc62eb232c98c501c699
+"1. Goal basics","1. Dati di base dell'obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d24344bcef2737cafdc0138295397e60
+"Goal name","Nome dell'obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5ba6904746dbbe6c4331cc3a6a1aa592
+"Contact form submitted","Modulo di contatto inviato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,637b3671b529ac560746d3aa34860af6
+"A readable name used in the Goals table and conversion reports.","Nome leggibile usato nella tabella degli obiettivi e nei report di conversione.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,255ffb4fd0701dfa5e79c52a820716ac
+"Goal type","Tipo di obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ac5475f78154fb7aa9fa3e969ee44ac3
+"Event based","Basato su evento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b9b2461fd96c1b97a47f3f7e645b2784
+"Page/path based","Basato su pagina/percorso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d9efa45dd9378458bbf1ae311c10307c
+"Event goals match tracked actions. Page/path goals match visits to confirmation or thank-you pages.","Gli obiettivi di evento corrispondono ad azioni tracciate. Gli obiettivi di pagina/percorso corrispondono a visite di pagine di conferma o di ringraziamento.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,27ae9d410bdbf6f6beb0851324e1bcf7
+"Conversion base","Base di conversione",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,addbe48cd12a2fd2a909a8571986b0b7
+"Choose what the conversion rate is measured against. Sessions is usually best for leads and forms.","Scegli rispetto a che cosa viene misurato il tasso di conversione. Per contatti e moduli di solito sono preferibili le sessioni.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ccb8574f548873456c163b6bd546bf1c
+Active,Attivo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4d3d769b812b6faa6b76e1a8abaece2d
+"Include this goal in reports","Includi questo obiettivo nei report",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,53c7259db4b27cd313f07e9b4b53c2f4
+"Turn this off to keep the goal definition but exclude it from cards, trend charts and conversion rates.","Disattivalo per conservare la definizione dell'obiettivo ma escluderlo da schede, grafici dell'andamento e tassi di conversione.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a1299a351f00a38e798e8ff175cac01b
+"2. Event rule","2. Regola di evento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aca875c10daf86aaf312eff4c679334f
+"Use this when the conversion is a tracked action, for example a form submit, download, phone click or custom CTA click.","Usala quando la conversione è un'azione tracciata, ad esempio un invio di modulo, un download, un clic sul telefono o un clic su un CTA personalizzato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,de21e473dc0bba7a8c76608b81743fd4
+"Event group","Gruppo dell'evento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e2a51e7f132bb18ae584b66f2678f860
+"Exact match. Pick from recent values or type your own group.","Corrispondenza esatta. Scegli tra i valori recenti oppure digita il tuo gruppo.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d7b84a4c1534ebc4b3f8a2f4c7ab8a92
+"Event name","Nome dell'evento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aaa6e61ccb9bc32c365cac9fe5b8fc15
+"Exact match. For custom CTA buttons this is the data-pwna-event value.","Corrispondenza esatta. Per i pulsanti CTA personalizzati è il valore di data-pwna-event.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,052e1845f6654b76732c0ec8d71673c1
+"Event label contains","L'etichetta dell'evento contiene",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,67eb91ed4fa97eb992ba2fabd7ca9dcf
+"Contact, Demo, Booking","Contatto, Demo, Prenotazione",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ecc2a211ce598808df9169112ff72d29
+"Optional. Use this to narrow the goal to a specific button/form label.","Facoltativo. Serve a restringere l'obiettivo a una specifica etichetta di pulsante/modulo.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c7c75c4daf4110e1ed55ce2917d28268
+"Event target contains","La destinazione dell'evento contiene",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4b4e247899e666f80fbe45484ee49936
+"/contact/ or file name","/contatti/ o nome del file",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b262f847314478a854e8a5f95c2a1d93
+"Optional. Use this to narrow the goal to a specific link target, file, phone number or URL.","Facoltativo. Serve a restringere l'obiettivo a una specifica destinazione di link, file, numero di telefono o URL.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3614a096c6b51f8e9466accea04fc677
+"2. Page/path rule","2. Regola di pagina/percorso",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f6d93e2c6497b695d5b73348bc84886b
+"Use this when the conversion happens after a visitor reaches a confirmation page, for example after a form, checkout or booking flow.","Usala quando la conversione avviene dopo che il visitatore raggiunge una pagina di conferma, ad esempio dopo un modulo, un acquisto o una prenotazione.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7ef8b4514f7be8855fc98d23ca5f2556
+"Page/path contains","La pagina/il percorso contiene",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,baea614f1482bbc6f3f3b096c6284877
+"Contains match. Pick a recent path or type only the stable part of the URL, for example /thank-you/ instead of a full URL.","Corrispondenza per contenuto. Scegli un percorso recente oppure digita solo la parte stabile dell'URL, ad esempio /thank-you/ invece dell'URL completo.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0fdd28ede3a0cb302e51a074c22be7f0
+"Save goal","Salva obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5a19baa01a8d9b68320e9c527f04937e
+"Create goal","Crea obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b5fd9cef277dde5f393f6393e71ee230
+"Quick setup","Configurazione rapida",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,07644de2851ce746d359026d687f0172
+"Choose a ready-made goal...","Scegli un obiettivo già pronto...",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8aa133c0f38153d30e544bde9519d76d
+"Lead / CTA button clicked","Clic su pulsante di contatto / CTA",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cdeab0824ff33600c18e0f24731de318
+"File downloaded","File scaricato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,06f7bb2fe1188dac3dae133d566711c9
+"Phone or email clicked","Clic su telefono o email",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a93a9c454d1944363e1dd0f5381adb2f
+"Thank-you page reached","Pagina di ringraziamento raggiunta",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9a5600cc44a999e5647cd8260223599c
+"Optional helper. It fills the main fields with common goal patterns.","Aiuto facoltativo. Compila i campi principali con modelli di obiettivi comuni.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,84890f5a45c94171fccaa5db96708b7f
+"Choose recent tracked event","Scegli un evento tracciato di recente",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,414bbec124816d6da5495ee67243d920
+"Select from recent Engagement data...","Seleziona dai dati di coinvolgimento recenti...",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,af3e7fd5a16e337d2fcbe0084a67ad32
+"Tracked event","Evento tracciato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4ce6306afce75cee8f45aba1ee3a9fff
+"No tracked events found in the selected range yet","Ancora nessun evento tracciato nell'intervallo selezionato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,13faf97d47720f267cc815429cb5c7f7
+"This fills event group, name, label and target from real tracked actions. You can edit the values after selecting.","Compila gruppo, nome, etichetta e destinazione dell'evento a partire da azioni realmente tracciate. Puoi modificare i valori dopo la selezione.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,84bec13bebf502f5073b6e79be1cc71e
+"Choose recent page/path","Scegli una pagina/un percorso recente",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,470dc54df8ca2f8fab70e5c2f1d65a54
+"Select from recent traffic...","Seleziona dal traffico recente...",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,605bd8d37ceb8050ef46b86d1cf94453
+"No recent page paths found in the selected range yet","Ancora nessun percorso di pagina recente nell'intervallo selezionato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8b0862960d74264ad504d82e74f98105
+"Useful for confirmation pages. The path field below remains editable for custom contains matching.","Utile per le pagine di conferma. Il campo del percorso qui sotto resta modificabile per corrispondenze personalizzate.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,24564a57968e9008e403027ebde5e861
+"Delete goal","Elimina obiettivo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,dcdb36da4b7ad37564c24eaba7cb078f
+"Compare periods","Confronta periodi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,79350c7719553750082565bdb1d59b85
+"Use the compare filters above to choose the main date range and the comparison mode for this tab.","Usa i filtri di confronto qui sopra per scegliere l'intervallo di date principale e la modalità di confronto di questa scheda.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cc366c444b51081a8295ce343888f242
+"Selected period","Periodo selezionato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e74ff78ce983a1fc8b43c22abcb3bbc0
+"Comparison period","Periodo di confronto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fe3a3320be842e5500ece1a04552874b
+"Views comparison","Confronto delle visualizzazioni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5dd58b3a836a82e889bb219a86c4cae0
+"The chart aligns both periods by slot so you can compare like-for-like days across the selected range.","Il grafico allinea entrambi i periodi per posizione, così puoi confrontare giorni equivalenti nell'intervallo selezionato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,10b8bd7e9d8aeecf7e9ea7cf34a58ab4
+"Views comparison chart","Grafico di confronto delle visualizzazioni",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,26155ea467727106f16e9a51e247d7af
+"Comparison summary","Riepilogo del confronto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a7d763fd409e54d19d27f2c5097ce405
+"Avg pages / session","Pagine / sessione in media",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,45a0ad6ad4155b4f2287ad6264861771
+"Single-page rate","Tasso di pagina singola",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3d5a3b46806749c5579997a2924863c6
+"404 hits","Errori 404",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f390d33b6febe967bcb04cd439593e74
+Comparison:,Confronto:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0a8cb62da107b057db5ac48f2b1f15f3
+Change,Variazione,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f4ec5f57bd4d31b803312d873be40da9
+Metric,Metrica,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,216ab40cda5c7c00ff42a4efb1827d89
+"Rebuild today","Ricostruisci oggi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f951153313559e54b719e8f86f6ca09b
+"Recalculates today's daily summary from raw tracked hits. Useful after testing or when you want to refresh today's totals immediately.","Ricalcola il riepilogo giornaliero di oggi a partire dalle visite grezze. Utile dopo i test o quando vuoi aggiornare subito i totali di oggi.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d81ac0808166143c9c12d88aa8d10a2
+"Rebuild yesterday","Ricostruisci ieri",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,679b1be2be3470556f1a461a3855ff79
+"Recalculates yesterday's daily summary from raw tracked hits.","Ricalcola il riepilogo giornaliero di ieri a partire dalle visite grezze.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9e68d47aada194154dfebc1a7f467edf
+"Purge old raw hits","Elimina le vecchie visite grezze",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0636e885229a8559ce4dac0112ccb1ae
+"Deletes older raw page-hit records according to the module retention rules. Aggregated summary data stays available.","Elimina i record grezzi più vecchi delle visualizzazioni di pagina in base alle regole di conservazione del modulo. I riepiloghi aggregati restano disponibili.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,474fa2117483617ff7f5347466b05a3e
+"Purge old raw events","Elimina i vecchi eventi grezzi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,86893eb7307db69ac3fd44489fc63a3d
+"Deletes older raw engagement events according to the module retention rules. Event and goal aggregates stay available.","Elimina gli eventi di coinvolgimento grezzi più vecchi in base alle regole di conservazione del modulo. Gli aggregati di eventi e obiettivi restano disponibili.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7cf6ceff7c6df8f219c677487e30b116
+"Purge old realtime sessions","Elimina le vecchie sessioni in tempo reale",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e2d9182e9b83ce81c8067e8c7cff136d
+"Removes stale current-visitor rows that are older than the realtime visitor window.","Rimuove le righe obsolete dei visitatori attuali più vecchie della finestra dei visitatori in tempo reale.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,64ff6932a516c7519cd7b09f1491e3b9
+"Cleanup resolvable 404s","Ripulisci i 404 risolvibili",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5e28521e725f6a6cee559c8d159117d6
+"Removes 404 hits whose paths now resolve to a valid page via PagePathHistory, ProcessRedirects or Jumplinks. Useful after renaming pages or adding redirects.","Rimuove gli errori 404 i cui percorsi ora portano a una pagina valida tramite PagePathHistory, ProcessRedirects o Jumplinks. Utile dopo aver rinominato pagine o aggiunto reindirizzamenti.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f8d5d6bc74e6ed249cf99b5aba588aba
+"Cleanup suspicious probes","Ripulisci le scansioni sospette",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7ca6ac26036a7a6c8c16b54d242689da
+"Removes tracked hits whose paths match the suspicious-path patterns from the module config (e.g. /wp-admin, /.env, /xmlrpc.php). Useful for cleaning out probe attempts logged before the filter was configured.","Rimuove le visite tracciate i cui percorsi corrispondono ai pattern di percorsi sospetti della configurazione del modulo (ad es. /wp-admin, /.env, /xmlrpc.php). Utile per ripulire i tentativi di scansione registrati prima della configurazione del filtro.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ed7289047dba46af6415d3b0d99267f1
+Maintenance,Manutenzione,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,10d0de28911c5f66463b9c8783f8148a
+"Danger zone","Zona pericolosa",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ea0626ac5a3e147e86c2af31170887bc
+"Reset analytics data permanently deletes all tracked page views, sessions, daily aggregates, goal aggregates and engagement events. Goal definitions stay intact. Module settings and dashboard pages stay intact.","L'azzeramento dei dati statistici rimuove in modo permanente tutte le visualizzazioni di pagina, le sessioni, gli aggregati giornalieri, gli aggregati degli obiettivi e gli eventi di coinvolgimento tracciati. Le definizioni degli obiettivi vengono conservate. Le impostazioni del modulo e le pagine della dashboard vengono conservate.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,daad88d57e8bd8d250652b96a200c726
+"Reset analytics data","Azzera i dati statistici",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cee74a3099346bab3f72f511dd9c816f
+"Avg active time / session","Tempo attivo / sessione in media",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,853bc2559fbc4127c2dc82faf2ce207c
+"Current visitors","Visitatori attuali",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,65258085a71e61aac8381025a1f6bc88
+"Active in the last %d minutes.","Attivi negli ultimi %d minuti.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f7d534810306be7f38278755b19240e7
+"No active visitors right now.","Nessun visitatore attivo in questo momento.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,37b42f82d177f2ff319cdca72518d358
+"Block this visitor IP","Blocca l'IP di questo visitatore",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d38834274dc8550d4a71efee51372468
+Block,Blocca,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e1e4c8c9ccd9fc39c391da4bcd093fb2
+"Last seen","Visto l'ultima volta",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,55d95901560108d4e26d394794dd5e14
+"No data yet.","Ancora nessun dato.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2ad26ed3fcd05ffc1b00fdaf4f2dacb2
+"Update failed","Aggiornamento non riuscito",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d7d82d9c1d7f68064d14e673d53eb19
+"Live · updated just now","In diretta · aggiornato proprio ora",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0348265485541da62bf6bdb21d423832
+"Updated just now","Aggiornato proprio ora",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1273a212ba343c5abcdd4a7ba190f313
+"Paused (tab hidden)","In pausa (scheda nascosta)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,37e2e094a742e36fcb60d9a7658f2461
+"Content insights","Analisi dei contenuti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9d3d9ab199f3e9486a35ecfae17560c4
+"Compares the selected period with the previous period of the same length, and lists published pages that got no visits.","Confronta il periodo selezionato con il periodo precedente della stessa durata ed elenca le pagine pubblicate che non hanno ricevuto visite.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,872ad2a3fcf8f0e07d4570cc314c4577
+"Pages need at least 10 views in the busier period to appear in the trend tables. Bot traffic is excluded.","Le pagine devono avere almeno 10 visualizzazioni nel periodo più attivo per comparire nelle tabelle delle tendenze. Il traffico dei bot è escluso.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0ad0e188f685b7696f7f26ea264df727
+"Declining pages","Pagine in calo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,20af01f81be6482cca4b3e51e2c17432
+Previous,Precedente,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,dd1f775e443ff3b9a89270713580a51b
+Current,Attuale,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,222a267cc5778206b253be35ee3ddab5
+"Growing pages","Pagine in crescita",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3a5548459fb3938f54a0037125f1862c
+"Pages without visits","Pagine senza visite",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5cd33afc2e3385864abf111ef0e47a95
+"Showing the %d most recently modified.","Sono mostrate le %d modificate più di recente.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,89b92a45c4e5a1ac483ac8af5bc37e2a
+"Every published page created before this period was visited at least once.","Tutte le pagine pubblicate create prima di questo periodo sono state visitate almeno una volta.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a334b1ce7df7c9ed77487c7fe789afea
+"Only the 5,000 most recently modified pages were checked.","Sono state controllate solo le 5.000 pagine modificate più di recente.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2f572c2325bb0f26986614796974e6cd
+"Candidates to update, link better, merge or retire. Pages created during the period are not listed.","Candidate a un aggiornamento, a link interni migliori, a un'unione o al ritiro. Le pagine create durante il periodo non sono elencate.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,529c834310d1140e61c1d2898ef7ae3b
+Edit,Modifica,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7dce122004969d56ae2e0245cb754d35
+"Last modified","Ultima modifica",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fe8430e1398bb650f70a7f4ac687f688
+"Bot traffic","Traffico dei bot",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0a0f9a977a2d7f5f88445fed6dad1663
+"Detection reason","Motivo del rilevamento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,52d7100b01793322bb8e3c6ee33221bd
+Pageviews,"Visualizzazioni di pagina",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2c424ca1398cffa9a0715608d94118b4
+"No flagged bot traffic in this period. Known crawlers are filtered before they are recorded and are not counted here.","Nessun traffico di bot contrassegnato in questo periodo. I crawler noti vengono filtrati prima della registrazione e non sono conteggiati qui.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,62f6c83a3859d5ba1d35000aab2c66d8
+Contact,Contatto,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bbaff12800505b22a853e8b7f4eb6a22
+Demo,Demo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f0258b6685684c113bad94d91b8fa02a
+"Use these examples and the generator below when you want custom CTA buttons or other important actions to appear in the","Usa questi esempi e il generatore qui sotto quando vuoi che i pulsanti CTA personalizzati o altre azioni importanti compaiano in",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4ce9ef15467ac3bcaead2e34eb87614b
+"1. Add a custom CTA to a link","1. Aggiungi un CTA personalizzato a un link",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,73a6c9fb4eaa2722cf242c8e14749210
+"Good for hero buttons, contact links, pricing CTAs, booking links, demo requests and similar actions.","Adatto a pulsanti dell'intestazione, link di contatto, CTA dei prezzi, link di prenotazione, richieste di demo e azioni simili.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,327ce8533c3c01beff5698ef0793e5c9
+"Copy-paste example","Esempio da copiare e incollare",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a3027ebcd4a530d161a510350fca7100
+Copy,Copia,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5fb63579fc981698f97d55bfecb213ea
+"2. Add a custom CTA to a button","2. Aggiungi un CTA personalizzato a un pulsante",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,19538ee4212e6d7052540710b62c47c6
+"Useful for JS buttons, modal openers, AJAX actions, tabs, configurators and other buttons that do not behave like normal links.","Utile per pulsanti JS, pulsanti che aprono finestre modali, azioni AJAX, schede, configuratori e altri pulsanti che non si comportano come normali link.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9d9b8e1afce763c68bedd5e9ff663ed8
+"Mini snippet generator","Mini generatore di snippet",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bf198ea329cf7428eb721329adb8f81b
+"Fill in the fields below and the module will build a ready-to-paste HTML snippet for your templates.","Compila i campi qui sotto e il modulo creerà uno snippet HTML pronto da incollare nei tuoi template.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4fde7ef8a3a68bf58cfcf657c59eacdd
+"Element type","Tipo di elemento",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,89e2af5b307e7b1bc272a6de70870bde
+Link,Link,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,97e7c9a7d06eac006a28bf05467fcc8b
+Button,Pulsante,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,87b7760f14fbff78d8819291f36ab9a0
+"Visible text","Testo visibile",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,59ec4127bbd76101af792d315cc264dc
+"Target URL","URL di destinazione",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e64df1d7c22b9638f084ce8a4aff3ff3
+"Button type","Tipo di pulsante",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b72a67bbf57ab56155919507458b7a26
+"Label shown in analytics","Etichetta mostrata nelle statistiche",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5ab17f8e78660175580660fb0e1aec16
+"Generate snippet","Genera snippet",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a0b4b3ae1d36a699f946f7ed712d2341
+"Copy generated","Copia il risultato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,776aa8a6087a7a28e51385ce6bfdf9b2
+"Generated HTML snippet","Snippet HTML generato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b4fa3196788f7b1241bb388a97eeca99
+"What each attribute means","Che cosa significa ogni attributo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,32e718ed657d99365ea5c5ea0187f046
+"= internal action name, for example","= nome interno dell'azione, ad esempio",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,950d650b90fa085c4abae40e636fe8d8
+"= action group, for example","= gruppo dell'azione, ad esempio",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9d4736eb16f9b4f487d0d312abd3cd9d
+"= readable label shown in analytics, for example","= etichetta leggibile mostrata nelle statistiche, ad esempio",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d8f526f8e6a6f76d1960340d26dc0cb1
+"Where to add it","Dove aggiungerlo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6253da64a6396f8d5c05c1c957d34e80
+"Directly in your template markup, for example in","Direttamente nel markup del tuo template, ad esempio in",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b7e98316019e7a87474a022112930fe5
+"or a section include.","oppure in un include di sezione.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2d97b9f7c45a35840bdec09050449cdb
+"On links and buttons inside repeaters, blocks, hero sections or cards.","Su link e pulsanti all'interno di repeater, blocchi, sezioni hero o schede.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,00cf326278bd7025d0fc0b13f76f718d
+"On important conversion actions only, so the Engagement tab stays clean and useful.","Solo sulle azioni di conversione importanti, così la scheda Coinvolgimento resta chiara e utile.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4bb9583355eace3781e05cb35208ac9a
+"Auto-tracked already","Già tracciato automaticamente",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a72be43dbdbfecb842d18a9c0075621a
+"Form submissions","Invii di moduli",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e19f189feb9bbf5279669d1536228513
+"File downloads such as PDF, DOCX, XLSX, ZIP and CSV","Download di file come PDF, DOCX, XLSX, ZIP e CSV",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8f00592c0c7e7f07ded31609a85816f3
+"Outbound link clicks","Clic sui link in uscita",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,48f9c23392902c914ebd8a5f416447dc
+"Tips for cleaner reports","Consigli per report più chiari",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,228d6e25c9741c222c8697fe375ea63a
+"Use short and consistent event names such as","Usa nomi di evento brevi e coerenti come",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ccd7272303cc415a489c396009631c76
+"Use labels for placement details, for example","Usa le etichette per i dettagli sulla posizione, ad esempio",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1fe5cbd73883702545e7b770c298fd07
+"Avoid tracking every tiny click. Track actions that actually matter for leads, sales or engagement.","Evita di tracciare ogni piccolo clic. Traccia le azioni che contano davvero per contatti, vendite o coinvolgimento.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,18662cb122dfb5d1f756095e540abcdd
+"Recommended naming pattern","Schema di denominazione consigliato",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8807977577be7397b8b452b7906dda96
+"for important call-to-action clicks","per i clic importanti sulle call to action",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,86a63430834abc265a222a3037818076
+"for lead generation actions","per le azioni di acquisizione di contatti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d6524ce646f1bc856a7cb6230dff69f3
+"for product and checkout actions","per le azioni legate a prodotti e acquisti",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,77f5e1c8db7e280c3bcbec4618a71c32
+"for strategic navigation clicks you want to monitor","per i clic di navigazione strategici che vuoi monitorare",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9b16fb593a6680b1e4af5db2dd3c9a7b
+"Tracked actions","Azioni tracciate",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,16644539e31f86143e2f4a53abfeaaea
+"Form submits","Invii di moduli",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,688953e67ba656347eaf40b1b27bf81e
+Downloads,Download,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,c20c35ef53bf1b70789ce94e66800147
+"Contact clicks","Clic di contatto",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,78d77d6c15c361f303cfb557f14a5906
+"Outbound clicks","Clic in uscita",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b6584faa3e9167d6fafbf47582b11a5b
+"page ID","ID pagina",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ab2d36ca858b0c2759b1e254644f75fc
+"All pages and templates","Tutte le pagine e i template",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d6dbb9767cc16c8776eee6b8db7d9975

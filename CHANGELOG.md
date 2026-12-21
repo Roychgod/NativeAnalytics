@@ -2,6 +2,153 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.46
+
+### More bundled translations — Spanish, French, Italian
+- Added `languages/es.csv`, `languages/fr.csv` and `languages/it.csv` (about 760 phrases each), next to Slovenian, German and Croatian. They are installed automatically into a matching site language (for example `es`, `spanish`, *Español*; `fr`, `french`, *Français*; `it`, `italian`, *Italiano*).
+- Sites that already received a bundled translation get the few new phrases added once; phrases you translated or changed yourself are kept.
+
+### Fixes
+- The dashboard range line ("Range: Last 30 days") was built from plain English text and stayed untranslated. It is now a translatable phrase.
+- The list of bundled languages in the settings note is no longer part of the translated sentence, so adding a language does not invalidate existing translations.
+
+## 1.0.45
+
+### Bundled translations — Slovenian, German, Croatian
+- The module now ships with complete translations of its admin screens, notices and monthly email in `languages/sl.csv`, `languages/de.csv` and `languages/hr.csv` (ProcessWire's own CSV translation format, about 760 phrases each).
+- **Automatic install.** On sites with ProcessWire language support, a language is matched to a bundled translation by its name or title (for example `de`, `de-at`, `german`, *Deutsch*; `sl`, *Slovenščina*; `hr`, *Hrvatski* — the default language is matched by its title). The translation is then imported into that language through ProcessWire's CSV import. This happens once per language and translation version, also for languages added later.
+- **Your own translations are kept:** only phrases without a translation are filled in. To overwrite everything with the bundled texts, use *Module information → Languages → install translations*.
+- New setting **Dashboard display → Install bundled translations automatically** (on by default).
+- Sites without language support are not affected and stay in English.
+- Not translated: technical examples (event names, paths, date format samples), the PDF attachment, log entries.
+
+### Translator compatibility
+- ProcessWire's language parser reads one translation call per line. Lines with several translatable texts were split, so *Find files to translate* now lists every phrase (781 instead of 624).
+
+- Updated module version metadata to `1.0.45` / integer `1045`.
+
+## 1.0.44
+
+### Fixed — new aggregate tables were not filled on upgrade
+- The module decided whether the database schema was up to date from ProcessWire's module info cache. Right after the files are replaced, that cache still holds the old version, so on the first request the new tables (`pwna_totals_daily` in 1.0.41, `pwna_dims_daily` in 1.0.43) did not exist yet when the one-time backfill ran. The backfill failed (see the `native-analytics` log: "Table … doesn't exist") and was still marked as done.
+- The schema check now uses the version in the module file itself, the backfill makes sure the tables exist, and it is only marked as done when it succeeded.
+- Installs upgraded to 1.0.41–1.0.43 run the backfill again once, on the first admin request after this upgrade. Nothing was lost: the aggregates are built from the raw hits, which are still there. Reports for current ranges were not affected; without this fix the older days would have been missing once they pass the raw data retention.
+
+### Reports
+- The same operating system could appear under two names, depending on which parser recognised it (`Mac` and `macOS`, `GNU/Linux` and `Linux`), and unrecognised values showed as `UNK`. New hits are stored under one name, and the Browsers / Operating systems reports merge existing rows.
+
+### Cloudflare IP ranges
+- In the *Automatic* visitor IP mode, the daily cron now checks Cloudflare's published ranges (`www.cloudflare.com/ips-v4`, `/ips-v6`) once a week and adds any new ones to the built-in list. Only well-formed CIDR blocks of a sane size are accepted; the built-in list is never reduced. No request is made in the other IP modes.
+
+- Updated module version metadata to `1.0.44` / integer `1044`.
+
+## 1.0.43
+
+### Translations
+- All texts of the module settings, the dashboard (tabs, cards, tables, notes, buttons, goal and funnel forms), admin notices, install/requirement messages, the tracking test dialog and the monthly report email (HTML and text) are now passed through ProcessWire's translation function. Without translations nothing changes: the English text is shown as before.
+- To translate: *Setup → Languages → (language) → Find files to translate*, select `NativeAnalytics.module.php` and `ProcessNativeAnalytics.module.php`.
+- Sentences with numbers or dates are single translatable phrases with placeholders (`%s`, `%d`), not fragments.
+- The live "Current visitors" panel takes its texts from PHP, so they are translatable too.
+- Not translated on purpose: the PDF attachment of the monthly report (its built-in fonts only cover Western European characters), log entries, the JSON answers of the tracking endpoint, and the copy/preset helper texts on the Engagement → Tracking helper view.
+
+### Sources and System reports for days beyond raw retention
+- New table `pwna_dims_daily` keeps site-wide daily counts for referrers, internal search terms, first-touch channels, browsers, devices and operating systems. It is built with the other daily aggregates and backfilled once for all days that still have raw hits.
+- **Top referrers, Internal search terms, Channels, Browsers, Devices, Operating systems** now cover the whole selected range; days the retention purge has reached come from these aggregates. With a page or template filter these reports still use raw hits only.
+- Still limited to days with raw data: landing/exit pages, session quality, campaigns and the 404 list. The note under the range says so when it applies.
+
+### Scheduled tasks without LazyCron page requests
+- LazyCron runs on normal ProcessWire page requests. Tracking beacons end earlier, so on a site served entirely from a page cache nothing triggered aggregates, clean-up, the bot filter or monthly reports. When the hourly tasks are more than two hours overdue (or yesterday's daily run is missing), a recorded pageview now runs them after the beacon has been answered.
+
+### Fixes
+- **Run tracking test** called the public endpoint with a request that, in cookie-less mode, could continue into a stored pageview. The test request is now answered with HTTP 204 before anything is stored.
+- Uninstall also removes the rate limiter's counter files (`site/assets/cache/NativeAnalytics/ratelimit/`).
+- The **Tracking health & diagnostics** group no longer repeats its title inside.
+- The dashboard used hard-coded table names in three queries; they use the module's table constants now.
+
+- Updated module version metadata to `1.0.43` / integer `1043`.
+
+## 1.0.42
+
+### Fixed — all settings reset when a monthly report was sent
+- After sending a monthly report the module stored the "last sent period" marker by saving a configuration array that contained only that marker. `Modules::saveConfig()` replaces the stored configuration, so every setting (tracking mode, cookie-less storage, consent, retention, filters, recipients …) fell back to its default. Because it happened on the report's send day, it was usually noticed later, e.g. after an upgrade. The marker is now merged into the stored configuration like every other internal value.
+- The same merge is used when an IP is added to the blocklist from the dashboard.
+- Internal values are no longer written at all when the stored configuration cannot be read.
+- If your settings were reset by this bug, enter them once more; they are kept from now on.
+
+### Added — automatic settings backup
+- A copy of the module settings is kept in ProcessWire's cache table (no expiry) and refreshed when a superuser opens the admin after a change.
+- If the module configuration is ever found without any settings, it is restored from that copy with a notice in the admin and a log entry.
+- After an uninstall/reinstall the previous settings (and the hash salt, so preserved data keeps matching) are restored. The copy is deleted when the module is uninstalled with **Delete collected analytics data when uninstalling** enabled.
+
+### Settings page
+- **Tracking mode** and **Visitor/session storage mode** (cookie / cookie-less) moved directly below *Enable tracking*.
+- New **Bot filtering** group: bot detection status, the behavioural filter with its four thresholds (now two per row) and the 404 option. These fields used to sit loose below the groups.
+- **Tracking health & diagnostics** has its own group; it opens by itself when a test result or a problem is shown. **Delete collected analytics data when uninstalling** moved to *Advanced*.
+
+### Tracking test dialog
+- The dialog used the operating system's light/dark preference instead of the admin theme, so it was white inside a dark admin. It now uses the theme's own background and text colours.
+- The **Close** button no longer takes the admin theme's button hover style (white background, lost shape). It has its own style with identical size and shape in every state.
+
+### Dashboard
+- The note about days read from daily aggregates was also shown when the selected range merely started before the site's first tracked day. It now appears only when such days exist.
+
+### Library
+- Updated the bundled **matomo/device-detector 6.5.2 → 6.6.0**. The device-detector cache is versioned and cleared on upgrade.
+
+- Updated module version metadata to `1.0.42` / integer `1042`.
+
+## 1.0.41
+
+### Install — requirements check and automatic LazyCron
+- `install()` now checks the server before creating anything: PHP 7.4+, ProcessWire 3.0.173+, the `json` and `mbstring` extensions and InnoDB. If one is missing, the install stops with a message naming the item and the fix, and nothing is left behind (no tables, permissions or dashboard page).
+- **LazyCron** (ProcessWire core, not installed by default) is installed automatically. It is no longer listed in `requires`, where a missing LazyCron only blocked the install. If it cannot be installed, the install stops with instructions.
+- If LazyCron is uninstalled later, the next superuser admin request installs it again and says so (or shows an error with the fix).
+- New **System check** panel at the top of the module settings: every requirement with its status, optional items (writable cache folder, `ZipArchive`), and when the scheduled tasks last ran, with a warning after more than a day without a run (typical for fully cached sites, since LazyCron needs page requests).
+- A fresh install ends with a confirmation notice and warnings for optional items that are missing.
+
+### Fixed — ranges longer than the raw data retention
+- Dashboard totals, the trend chart, top pages, comparison periods and the Page Edit summary read only raw hits, which are kept 90 days by default. *Last 365 days*, custom ranges and "previous period" comparisons therefore showed everything older as zero, although daily aggregates existed.
+- New table `pwna_totals_daily` stores exact site-wide and per-template totals per day (unique visitors and sessions cannot be summed from per-page aggregates). It is built with the daily aggregates and backfilled once for all days that still have raw hits.
+- For days the retention purge has reached, these reports now read the aggregates; newer days still come from raw hits, so ranges inside the retention window are unchanged. Days purged before this version use the per-page aggregates (views exact; visitors and sessions counted once per page viewed).
+- Across aggregated days, unique visitors and sessions are added up per day. The dashboard says so under the range when it applies, and that sources, technology and session-quality reports cover only the days with raw data.
+- Event reports (summary, top events, targets, trend) switch to the event aggregates when the range starts before the raw event retention, as High traffic mode already did.
+
+### Fixed — aggregates could be erased
+- Rebuilding a day (bot flagging over history, clean-up tools, the missed-day catch-up from 1.0.40) replaced its aggregates with whatever raw rows were left. For a day already purged, that meant deleting them. Rebuilds now skip days the retention purge has reached, and the catch-up stops one day before it.
+
+- Updated module version metadata to `1.0.41` / integer `1041`.
+
+## 1.0.40
+
+### Fixed — real pages dropped as "probe" URLs
+- The built-in probe patterns (login/admin/account/register words, `/vendor`, `/shell`, `/hack` …) were applied to every request, so existing pages such as `/prijava/`, `/registracija/`, `/account/`, `/user/`, `/register/` or `/vendors/` were never counted, in every tracking mode. The patterns now apply only to 404s and to beacons whose path does not verify as a real page.
+- **Clean up suspicious paths** deleted the whole history of such pages. It now only removes rows without a page (`page_id = 0`) or with status 404.
+
+### Security — legacy beacon route removed
+- Requests to any page URL with `?pwna_event=1` were handled as tracking beacons before the page was resolved, so the page ID, template, title and status code from the browser were stored without the verification `/pwna-track/` applies (1.0.36/1.0.37). The tracker has not used this route for many releases; it is removed, and browser-supplied page data is now verified whenever the request is not bound to a rendered page.
+
+### Fixed — hashes changed when the site moved
+- Without a custom salt, the hash salt was derived from the module's file path on every request. Moving the site, renaming the folder or deploying to release directories changed every visitor, session and IP hash (returning visitors counted as new, hashed IP blocklist entries stopped matching, the honeypot field name changed). The derived salt is now stored once (`hashSaltAuto`) and reused; existing installs keep their current value.
+
+### Fixed — acquisition data
+- A referrer from the site itself (a link opened in a new tab starts a new session) was classified as **Referral** and listed as the top referrer. Own hosts (`$config->httpHosts` + current host) now count as **Direct** and are excluded from Top referrers. Existing attribution rows are reclassified once on the first admin request.
+- Channel matching used substrings, so e.g. `dropbox.com` (`x.com`), `playlist.com` (`t.co`) or `flask.io` (`ask.`) were Social / Organic Search. Hosts are now matched on domain-label boundaries. Added `seznam.`, `najdi.` and `bsky.app`.
+- Sessions flagged by the behavioural bot filter were not flagged in the attribution table, so Channels and attributed campaigns still counted them. The flag is now propagated hourly, and once for existing data.
+
+### Fixed — events & goals
+- Clicking a submit button recorded `form_submit` even when HTML5 validation stopped the submission, inflating form events and goal conversions. Invalid forms are no longer counted; the submit event records them once they are really sent.
+- In "Both" and "Server only" modes the tracker used its own visitor/session IDs instead of the server's `pwna_vid` / `pwna_sid` cookies, so events (and event goals / funnels) were not linked to the server-recorded sessions. The tracker now reuses those cookies when present.
+- Goal "contains" filters (label, target, path) treated `_` and `%` as wildcards. They are now matched literally.
+- Tracker IDs use `crypto.getRandomValues()` where available.
+
+### Reliability
+- The daily cron rebuilds every day missed since its last run (up to 35 days), not only yesterday. LazyCron does not run on tracking beacons, so on sites with full-page caching whole days could stay without aggregates.
+- Uninstall (both modules) deleted any admin page named `analytics`, even one belonging to another module. Only pages running `ProcessNativeAnalytics` are removed now.
+- Dashboard actions (reset, purge, delete goal, block IP …) redirect after POST, so a browser refresh no longer repeats them.
+- `curl_close()` is no longer called on PHP 8+ (deprecated in PHP 8.5).
+
+- Module version metadata `1.0.40` / integer `1040`.
+
 ## 1.0.39
 
 ### Fixed — saving the settings switched the bot filter off

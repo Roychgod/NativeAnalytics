@@ -15,10 +15,19 @@
     try { window.sessionStorage.setItem(name, value); } catch (e) {}
   }
   function uid(prefix) {
+    try {
+      if (window.crypto && window.crypto.getRandomValues) {
+        var bytes = new Uint8Array(16), hex = '';
+        window.crypto.getRandomValues(bytes);
+        for (var i = 0; i < bytes.length; i++) hex += ('0' + bytes[i].toString(16)).slice(-2);
+        return prefix + '_' + hex;
+      }
+    } catch (e) {}
     var a = Math.random().toString(36).slice(2);
     var b = Date.now().toString(36);
     return prefix + '_' + a + b;
   }
+  var ID_PATTERN = /^[A-Za-z0-9_-]{4,96}$/;
   function isCookielessMode() {
     return cfg.storageMode === 'cookieless';
   }
@@ -27,13 +36,27 @@
       return { visitorId: '', sessionId: '' };
     }
 
+    // In "both" / server-side modes the server already set pwna_vid / pwna_sid
+    // cookies for this visit. Reuse them so events, goals and funnels belong to
+    // the same visitor and session as the server-recorded pageviews.
+    var cookieVid = getCookie('pwna_vid');
+    var cookieSid = getCookie('pwna_sid');
+
     var visitorId = getLocal('pwna_vid');
+    if (cookieVid && ID_PATTERN.test(cookieVid) && cookieVid !== visitorId) {
+      visitorId = cookieVid;
+      setLocal('pwna_vid', visitorId);
+    }
     if (!visitorId) {
       visitorId = uid('v');
       setLocal('pwna_vid', visitorId);
     }
 
     var sessionId = getSession('pwna_sid');
+    if (cookieSid && ID_PATTERN.test(cookieSid) && cookieSid !== sessionId) {
+      sessionId = cookieSid;
+      setSession('pwna_sid', sessionId);
+    }
     if (!sessionId) {
       sessionId = uid('s');
       setSession('pwna_sid', sessionId);
@@ -255,6 +278,10 @@
       var isSubmitControl = (tag === 'BUTTON' && (!type || type === 'submit')) || (tag === 'INPUT' && type === 'submit');
       if (isSubmitControl) {
         var form = findFormFromSubmitControl(el);
+        // A click does not submit a form that fails HTML5 validation; the
+        // submit listener below records it once it really is submitted.
+        var skipsValidation = form && (form.noValidate || el.formNoValidate);
+        if (form && !skipsValidation && form.checkValidity && !form.checkValidity()) return;
         if (form && !wasFormTrackedRecently(form)) {
           markFormTracked(form);
           window.PWNA.trackEvent('form_submit', formEventPayload(form, el), { preferBeacon: true });

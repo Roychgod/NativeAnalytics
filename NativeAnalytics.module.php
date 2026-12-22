@@ -4,11 +4,11 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.46';
+    const VERSION = '1.0.47';
     /** Same version as the integer used in module info. Read from code, never from the module info cache. */
-    const VERSION_INT = 1046;
+    const VERSION_INT = 1047;
     /** Bump when the bundled translation files in /languages/ change. */
-    const TRANSLATIONS_VERSION = 2;
+    const TRANSLATIONS_VERSION = 3;
 
     /**
      * Markers that no person's browser carries. Used by the client tracker
@@ -64,6 +64,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         'highTrafficMode' => 0,
         'realtimeWindowMinutes' => 5,
         'realtimeRefreshSeconds' => 10,
+        'dashboardCacheMinutes' => 5,
         'funnelSteps' => '',
         'ignoreQueryString' => 1,
         'excludeRoles' => ['superuser'],
@@ -127,7 +128,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1046,
+            'version' => 1047,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
@@ -139,6 +140,25 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             // LazyCron would otherwise only block the install with a bare notice.
             'requires' => ['ProcessWire>=3.0.173', 'PHP>=7.4'],
         ];
+    }
+
+    /**
+     * Encode text for HTML output without encoding it twice.
+     *
+     * Translated strings arrive from ProcessWire's __() already entity-encoded
+     * (default for installations since 2019), raw data does not. Existing
+     * entities are kept, everything else is encoded, so both are safe here.
+     */
+    public static function h($text) {
+        return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false);
+    }
+
+    /**
+     * Plain text of a translated string, for output that is not HTML
+     * (JavaScript texts, e-mail subject and text part, CSV, PDF/DOCX, logs).
+     */
+    public static function plain($text) {
+        return html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     public function init() {
@@ -396,7 +416,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     public function getScriptNonceAttribute() {
         $nonce = $this->getCspNonce();
         if($nonce === '') return '';
-        return ' nonce="' . $this->wire('sanitizer')->entities($nonce) . '"';
+        return ' nonce="' . self::h($nonce) . '"';
     }
 
     public function install() {
@@ -597,8 +617,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $icon = $item['ok'] ? '✓' : ($item['required'] ? '✕' : '⚠');
             $cls = $item['ok'] ? 'pwna-req-ok' : ($item['required'] ? 'pwna-req-fail' : 'pwna-req-warn');
             $rows .= '<li class="' . $cls . '"><span class="pwna-req-icon" aria-hidden="true">' . $icon . '</span>'
-                . '<span><strong>' . $san->entities($item['label']) . '</strong> — ' . $san->entities($item['detail'])
-                . ($item['fix'] !== '' ? ' <em>' . $san->entities($item['fix']) . '</em>' : '') . '</span></li>';
+                . '<span><strong>' . self::h($item['label']) . '</strong> — ' . self::h($item['detail'])
+                . ($item['fix'] !== '' ? ' <em>' . self::h($item['fix']) . '</em>' : '') . '</span></li>';
         }
 
         // Scheduled tasks heartbeat. LazyCron only runs on normal page requests
@@ -611,7 +631,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             if($stale) $problems++;
             $rows .= '<li class="' . ($stale ? 'pwna-req-warn' : 'pwna-req-ok') . '"><span class="pwna-req-icon" aria-hidden="true">' . ($stale ? '⚠' : '✓') . '</span>'
                 . ('<span><strong>' . __('Scheduled tasks', __FILE__) . '</strong> — ') . sprintf(
-                    __('Last run: %s.', __FILE__), $san->entities($this->formatDisplayDateTime($lastRun)))
+                    __('Last run: %s.', __FILE__), self::h($this->formatDisplayDateTime($lastRun)))
                 . ($stale ? (' <em>' . __('No run for more than a day. Scheduled tasks need page requests or recorded pageviews to start.', __FILE__) . '</em>') : '')
                 . '</span></li>';
         } else {
@@ -802,6 +822,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             }
             // Regenerable cache only — never user data.
             $this->clearDeviceDetectorCache();
+            $this->clearReportCache();
             $this->clearRateLimitFiles();
             $this->deletePermission('nativeanalytics-view');
             $this->deletePermission('nativeanalytics-manage');
@@ -1462,6 +1483,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'highTrafficMode' => 0,
             'realtimeWindowMinutes' => 5,
             'realtimeRefreshSeconds' => 10,
+            'dashboardCacheMinutes' => 5,
             'funnelSteps' => '',
             'ignoreQueryString' => 1,
             'excludeRoles' => ['superuser'],
@@ -1806,7 +1828,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $stats = $module->getStorageStats();
             $rowsHtml = '';
             foreach($stats['tables'] as $t) {
-                $rowsHtml .= '<tr><td>' . $wire->sanitizer->entities($t['label'])
+                $rowsHtml .= '<tr><td>' . self::h($t['label'])
                     . '</td><td style="text-align:right">' . number_format($t['rows'])
                     . '</td><td style="text-align:right">' . self::formatBytes($t['bytes']) . '</td></tr>';
             }
@@ -1826,11 +1848,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     __('Rows', __FILE__) . '</th><th style="text-align:right">' .
                     __('Size', __FILE__) . '</th></tr></thead>')
                 . '<tbody>' . $rowsHtml . '</tbody></table>'
-                . ('<p class="description">' . __('Automatic cleanup runs daily via LazyCron. Last cleanup:', __FILE__) . ' <strong>') . $wire->sanitizer->entities($lastPurge)
-                . ('</strong> ' . __('&middot; Last disk reclaim:', __FILE__) . ' <strong>') . $wire->sanitizer->entities($lastOptimize) . '</strong>.</p>'
+                . ('<p class="description">' . __('Automatic cleanup runs daily via LazyCron. Last cleanup:', __FILE__) . ' <strong>') . self::h($lastPurge)
+                . ('</strong> ' . __('· Last disk reclaim:', __FILE__) . ' <strong>') . self::h($lastOptimize) . '</strong>.</p>'
                 . '<p class="pwna-maintenance-buttons">'
-                . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($purgeUrl) . ('"><i class="fa fa-trash-o"></i> ' . __('Purge old data now', __FILE__) . '</a> ')
-                . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($optimizeUrl) . ('"><i class="fa fa-compress"></i> ' . __('Reclaim disk space now', __FILE__) . '</a>')
+                . '<a class="ui-button ui-priority-secondary" href="' . self::h($purgeUrl) . ('"><i class="fa fa-trash-o"></i> ' . __('Purge old data now', __FILE__) . '</a> ')
+                . '<a class="ui-button ui-priority-secondary" href="' . self::h($optimizeUrl) . ('"><i class="fa fa-compress"></i> ' . __('Reclaim disk space now', __FILE__) . '</a>')
                 . '</p>'
                 . ('<p class="description">' . __('Save any changed retention values first. "Purge old data now" applies the retention limits above immediately; "Reclaim disk space now" rebuilds the tables so freed space returns to the filesystem.', __FILE__) . '</p>');
             $wrapper->add($f);
@@ -1847,15 +1869,15 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $details .= ('<li><strong>' . __('Tracking:', __FILE__) . '</strong> ') . (!empty($data['trackingEnabled']) ?
                 __('Enabled', __FILE__) :
                 __('Disabled', __FILE__)) . '</li>';
-            $details .= ('<li><strong>' . __('Mode:', __FILE__) . '</strong> ') . $wire->sanitizer->entities((string) $diag['mode']) . '</li>';
-            $details .= ('<li><strong>' . __('Storage:', __FILE__) . '</strong> ') . $wire->sanitizer->entities((string) $diag['storage']) . '</li>';
+            $details .= ('<li><strong>' . __('Mode:', __FILE__) . '</strong> ') . self::h((string) $diag['mode']) . '</li>';
+            $details .= ('<li><strong>' . __('Storage:', __FILE__) . '</strong> ') . self::h((string) $diag['storage']) . '</li>';
             $details .= ('<li><strong>' . __('Tracker asset:', __FILE__) . '</strong> ') . (!empty($diag['tracker_asset']) ?
                 __('Available', __FILE__) :
                 __('Missing', __FILE__)) . '</li>';
             $details .= ('<li><strong>' . __('Raw hits:', __FILE__) . '</strong> ') . number_format((int) ($health['hits_count'] ?? 0)) . '</li>';
-            $details .= ('<li><strong>' . __('Last hit:', __FILE__) . '</strong> ') . $wire->sanitizer->entities(trim((string) ($health['last_hit_at'] ?? '')) ?: 'never') . '</li></ul>';
-            foreach($diag['issues'] as $message) $details .= ('<p class="uk-alert-danger pwna-diagnostic-message"><strong>' . __('Problem:', __FILE__) . '</strong> ') . $wire->sanitizer->entities($message) . '</p>';
-            foreach($diag['warnings'] as $message) $details .= '<p class="description">' . $wire->sanitizer->entities($message) . '</p>';
+            $details .= ('<li><strong>' . __('Last hit:', __FILE__) . '</strong> ') . self::h(trim((string) ($health['last_hit_at'] ?? '')) ?: 'never') . '</li></ul>';
+            foreach($diag['issues'] as $message) $details .= ('<p class="uk-alert-danger pwna-diagnostic-message"><strong>' . __('Problem:', __FILE__) . '</strong> ') . self::h($message) . '</p>';
+            foreach($diag['warnings'] as $message) $details .= '<p class="description">' . self::h($message) . '</p>';
             $f = $wire->modules->get('InputfieldMarkup');
             $f->name = 'trackingHealth';
             $f->showIf = 'trackingEnabled=1';
@@ -1871,8 +1893,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 $wire->session->removeFor('NativeAnalytics', 'trackingDiagnosticResult');
                 $diagResultHtml = self::renderTrackingDiagnosticResultModal($diagResult);
             }
-            $f->value = ('<p><strong>' . __('Status:', __FILE__) . ' ') . $wire->sanitizer->entities($state) . '</strong></p>' . $details
-                . '<p><a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($testUrl) . ('"><i class="fa fa-stethoscope"></i> ' . __('Run tracking test', __FILE__) . '</a></p>')
+            $f->value = ('<p><strong>' . __('Status:', __FILE__) . ' ') . self::h($state) . '</strong></p>' . $details
+                . '<p><a class="ui-button ui-priority-secondary" href="' . self::h($testUrl) . ('"><i class="fa fa-stethoscope"></i> ' . __('Run tracking test', __FILE__) . '</a></p>')
                 . ('<p class="description">' . __('The test verifies that the analytics schema can be read and that the raw hits table accepts writes. It uses a transaction and rolls the test row back, so statistics are not changed.', __FILE__) . '</p>')
                 . $diagResultHtml;
             $wrapper->add($f);
@@ -1943,6 +1965,16 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f->max = 300;
         $f->notes = __('Set to 0 to disable auto-refresh. Minimum 5 seconds when enabled.', __FILE__);
         $f->description = __('How often the open dashboard refreshes live figures (cards, chart, current visitors). Polling automatically pauses while the browser tab is hidden and resumes when you return, to avoid needless server load.', __FILE__);
+        $wrapper->add($f);
+
+        $f = $wire->modules->get('InputfieldInteger');
+        $f->name = 'dashboardCacheMinutes';
+        $f->label = __('Dashboard data cache (minutes)', __FILE__);
+        $f->value = (int) ($data['dashboardCacheMinutes'] ?? 5);
+        $f->min = 0;
+        $f->max = 1440;
+        $f->notes = __('Set to 0 to compute everything on every page view (slow on sites with a lot of traffic).', __FILE__);
+        $f->description = __('The dashboard keeps its computed reports for this long, so it opens at once instead of running all report queries again. Older data is shown immediately with its time and renewed in the background. Current visitors are always live, and "Refresh now" always computes fresh data.', __FILE__);
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldCheckbox');
@@ -2153,8 +2185,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f->showIf = 'trackingEnabled=1, monthlyReportsEnabled=1';
         $f->label = __('Monthly report tools', __FILE__);
         $f->value = '<p class="pwna-report-tool-buttons">'
-            . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($previewUrl) . ('"><i class="fa fa-eye"></i> ' . __('Report preview', __FILE__) . '</a> ')
-            . '<a class="ui-button ui-priority-secondary" href="' . $wire->sanitizer->entities($testUrl) . ('"><i class="fa fa-envelope-o"></i> ' . __('Send test report now', __FILE__) . '</a>')
+            . '<a class="ui-button ui-priority-secondary" href="' . self::h($previewUrl) . ('"><i class="fa fa-eye"></i> ' . __('Report preview', __FILE__) . '</a> ')
+            . '<a class="ui-button ui-priority-secondary" href="' . self::h($testUrl) . ('"><i class="fa fa-envelope-o"></i> ' . __('Send test report now', __FILE__) . '</a>')
             . '</p>'
             . ('<p class="description">' . __('Preview the monthly report in the admin or send it immediately to the configured recipients. The scheduled report uses the previous calendar month; test/preview automatically falls back to current month-to-date when the previous month has no data yet. Save settings first if you changed recipients or report options. Test sends do not update the last sent month marker.', __FILE__) . '</p>');
         $wrapper->add($f);
@@ -2425,6 +2457,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     ['highTrafficMode', 50],
                     ['realtimeWindowMinutes', 50],
                     ['realtimeRefreshSeconds', 50],
+                    ['dashboardCacheMinutes', 50],
                     ['ignoreQueryString', 100],
                 ],
             ],
@@ -2906,7 +2939,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($configJson === false) return;
         $nonceAttr = $this->getScriptNonceAttribute();
         $injected = "\n<script" . $nonceAttr . ">window.PWNA_CONFIG = " . $configJson . ";</script>\n";
-        $injected .= '<script' . $nonceAttr . ' src="' . $this->wire('sanitizer')->entities($scriptUrl) . '" data-pwna-tracker="1" defer></script>' . "\n";
+        $injected .= '<script' . $nonceAttr . ' src="' . self::h($scriptUrl) . '" data-pwna-tracker="1" defer></script>' . "\n";
 
         if(stripos($html, '</body>') !== false) {
             $event->return = preg_replace('~</body>~i', $injected . '</body>', $html, 1);
@@ -2995,14 +3028,36 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             unset($row);
         }
 
+        // The totals of the whole range are several full scans of the range. The
+        // dashboard polls every few seconds, so they are recomputed at most
+        // once a minute; current visitors stay live.
+        $totals = null;
+        $totalsKey = 'live.' . md5(json_encode([$days, $fromDate, $toDate, $filters]));
+        $useCache = $this->getReportCacheSeconds() > 0;
+        if($useCache) {
+            $stored = $this->getReportCache($totalsKey);
+            $age = $stored ? time() - (int) $stored['at'] : -1;
+            if($stored && $age >= 0 && $age < 60) $totals = $stored['data'];
+        }
+        if(!is_array($totals) || !isset($totals['summary'], $totals['summary404'], $totals['sessionQuality'], $totals['chartLatest'])) {
+            $totals = [
+                'summary' => $this->getSummary($rangeSpec, $filters),
+                'summary404' => $this->get404Summary($rangeSpec),
+                'sessionQuality' => $this->getSessionQuality($rangeSpec, $filters),
+                'chartLatest' => $this->getChartLatestSlots($rangeSpec, $filters),
+                'health' => $this->getHealthSnapshot(), // row counts of all tables
+            ];
+            if($useCache) $this->saveReportCache($totalsKey, $totals, 0, 300);
+        }
+
         $payload = [
             'ok' => true,
-            'summary' => $this->getSummary($rangeSpec, $filters),
+            'summary' => $totals['summary'],
             'current' => $this->getCurrentVisitorsSummary($minutes, $filters),
-            'summary404' => $this->get404Summary($rangeSpec),
-            'sessionQuality' => $this->getSessionQuality($rangeSpec, $filters),
-            'health' => $this->getHealthSnapshot(),
-            'chartLatest' => $this->getChartLatestSlots($rangeSpec, $filters),
+            'summary404' => $totals['summary404'],
+            'sessionQuality' => $totals['sessionQuality'],
+            'health' => $totals['health'] ?? $this->getHealthSnapshot(),
+            'chartLatest' => $totals['chartLatest'],
             'currentVisitors' => $currentVisitors,
             'minutes' => $minutes,
             'ts' => date('c'),
@@ -5098,6 +5153,77 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $this->aggregateBoundaryDay = null;
     }
 
+
+    /* ------------------------------------------------------------------
+     * Report cache (dashboard data bundles, live counters)
+     * ------------------------------------------------------------------ */
+
+    const REPORT_CACHE_NS = 'NativeAnalyticsReports';
+
+    /**
+     * Lifetime of cached dashboard data in seconds; 0 = cache off.
+     */
+    public function getReportCacheSeconds() {
+        $minutes = $this->dashboardCacheMinutes;
+        if($minutes === null || $minutes === '') $minutes = 5;
+        return max(0, min(1440, (int) $minutes)) * 60;
+    }
+
+    /**
+     * @return array|null ['at' => int, 'data' => array]
+     */
+    public function getReportCache($key) {
+        try {
+            $stored = $this->wire('cache')->getFor(self::REPORT_CACHE_NS, (string) $key);
+        } catch(\Throwable $e) {
+            return null;
+        }
+        if(!is_array($stored) || !isset($stored['at'], $stored['data']) || !is_array($stored['data'])) return null;
+        if((int) ($stored['v'] ?? 0) !== self::VERSION_INT) return null; // report shapes can change between versions
+        return $stored;
+    }
+
+    public function saveReportCache($key, array $data, $at = 0, $keepSeconds = 3600) {
+        try {
+            $this->wire('cache')->saveFor(self::REPORT_CACHE_NS, (string) $key, [
+                'at' => $at > 0 ? (int) $at : time(),
+                'v' => self::VERSION_INT,
+                'data' => $data,
+            ], max(60, (int) $keepSeconds));
+            return true;
+        } catch(\Throwable $e) {
+            return false; // the dashboard works without the cache
+        }
+    }
+
+    /**
+     * Forget all cached report data (after anything that changes the reports).
+     */
+    public function clearReportCache() {
+        try {
+            $this->wire('cache')->deleteFor(self::REPORT_CACHE_NS);
+        } catch(\Throwable $e) {
+        }
+    }
+
+    public function lockReportCache($name, $seconds = 120) {
+        try {
+            $cache = $this->wire('cache');
+            $until = (int) $cache->getFor(self::REPORT_CACHE_NS, 'lock.' . $name);
+            if($until > time()) return false;
+            $cache->saveFor(self::REPORT_CACHE_NS, 'lock.' . $name, time() + (int) $seconds, (int) $seconds);
+        } catch(\Throwable $e) {
+        }
+        return true;
+    }
+
+    public function unlockReportCache($name) {
+        try {
+            $this->wire('cache')->deleteFor(self::REPORT_CACHE_NS, 'lock.' . $name);
+        } catch(\Throwable $e) {
+        }
+    }
+
     public function getSummary($days = 30, array $filters = []) {
         $split = $this->splitRangeForAggregates($this->getDateRangeForDays($days), $filters);
         $out = ['views' => 0, 'uniques' => 0, 'sessions' => 0];
@@ -6893,8 +7019,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             if(!is_array($check)) continue;
             $status = (string) ($check['status'] ?? 'info');
             if(!in_array($status, ['success', 'warning', 'error', 'info'], true)) $status = 'info';
-            $label = $sanitizer->entities((string) ($check['label'] ?? __('Check', __FILE__)));
-            $detail = $sanitizer->entities((string) ($check['detail'] ?? ''));
+            $label = self::h((string) ($check['label'] ?? __('Check', __FILE__)));
+            $detail = self::h((string) ($check['detail'] ?? ''));
             $checkIcon = $status === 'success' ? 'fa-check' : ($status === 'warning' ? 'fa-exclamation-triangle' : ($status === 'error' ? 'fa-times' : 'fa-info-circle'));
             $checksHtml .= '<div class="pwna-diag-check pwna-diag-check--' . $status . '"><span class="pwna-diag-check-icon"><i class="fa ' . $checkIcon . '"></i></span><div><strong>' . $label . '</strong>' . ($detail !== '' ? '<div>' . $detail . '</div>' : '') . '</div></div>';
         }
@@ -6904,16 +7030,16 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // the DOM if showModal() is unavailable or blocked, so a result can never be
         // lost again.
         $html = '<div class="pwna-diag-result-fallback" data-pwna-diag-fallback data-level="' . $level . '">'
-            . '<div class="pwna-diag-fallback-title"><i class="fa ' . $icon . '"></i> <strong>' . $sanitizer->entities($title) . '</strong></div>'
+            . '<div class="pwna-diag-fallback-title"><i class="fa ' . $icon . '"></i> <strong>' . self::h($title) . '</strong></div>'
             . ('<p>' . __('Diagnostic completed. If the result dialog did not open automatically,', __FILE__) . ' <button type="button" class="pwna-diag-text-button" data-pwna-diag-open>' .
                 __('open the result', __FILE__) . '</button>.</p>')
             . '</div>'
             . '<dialog id="pwna-diagnostic-dialog" class="pwna-diag-dialog" data-level="' . $level . '" aria-labelledby="pwna-diag-title">'
             . '<div class="pwna-diag-dialog-inner">'
             . '<button type="button" class="pwna-diag-close" data-pwna-diag-close aria-label="Close"><i class="fa fa-times"></i></button>'
-            . '<div class="pwna-diag-heading"><span class="pwna-diag-heading-icon"><i class="fa ' . $icon . ('"></i></span><div><div class="pwna-diag-kicker">' . __('NativeAnalytics diagnostics', __FILE__) . '</div><h2 id="pwna-diag-title">') . $sanitizer->entities($title) . '</h2></div></div>'
+            . '<div class="pwna-diag-heading"><span class="pwna-diag-heading-icon"><i class="fa ' . $icon . ('"></i></span><div><div class="pwna-diag-kicker">' . __('NativeAnalytics diagnostics', __FILE__) . '</div><h2 id="pwna-diag-title">') . self::h($title) . '</h2></div></div>'
             . ($checksHtml !== '' ? '<div class="pwna-diag-checks">' . $checksHtml . '</div>' : '')
-            . ($message !== '' ? '<p class="pwna-diag-summary">' . $sanitizer->entities($message) . '</p>' : '')
+            . ($message !== '' ? '<p class="pwna-diag-summary">' . self::h($message) . '</p>' : '')
             . ('<div class="pwna-diag-actions"><button type="button" class="pwna-diag-button" data-pwna-diag-close>' . __('Close', __FILE__) . '</button></div>')
             . '</div></dialog>';
 
@@ -7151,7 +7277,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     public function renderMiniStatsBox(array $summary7, array $summary30, array $current, Page $page) {
         $url = $this->wire('config')->urls->admin . 'native-analytics/?range=30d&page_id=' . (int) $page->id;
-        $url = $this->wire('sanitizer')->entities($url);
+        $url = self::h($url);
         $minutes = max(1, (int) $this->realtimeWindowMinutes);
         $currentVisitors = (int) ($current['current_uniques'] ?? $current['current_visitors'] ?? 0);
 
@@ -7178,9 +7304,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     protected function renderMiniStatCard($label, $value, $suffix, $meta) {
         return '<div class="pwna-mini-card">'
-            . '<div class="pwna-mini-label">' . $this->wire('sanitizer')->entities((string) $label) . '</div>'
-            . '<div class="pwna-mini-number"><strong>' . (int) $value . '</strong><span>' . $this->wire('sanitizer')->entities((string) $suffix) . '</span></div>'
-            . '<div class="pwna-mini-meta">' . $this->wire('sanitizer')->entities((string) $meta) . '</div>'
+            . '<div class="pwna-mini-label">' . self::h((string) $label) . '</div>'
+            . '<div class="pwna-mini-number"><strong>' . (int) $value . '</strong><span>' . self::h((string) $suffix) . '</span></div>'
+            . '<div class="pwna-mini-meta">' . self::h((string) $meta) . '</div>'
             . '</div>';
     }
 
@@ -7226,7 +7352,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $primaryLabelText = (string) ($primary['label'] ?? ((__('Slot', __FILE__) . ' ') . ($i + 1)));
             $primaryTime = (string) ($primary['time_label'] ?? '');
             $compareLabelText = (string) ($compare['label'] ?? ((__('Slot', __FILE__) . ' ') . ($i + 1)));
-            $circles[] = '<circle class="pwna-point" cx="' . $x . '" cy="' . $yPrimary . '" r="4" data-label="' . $sanitizer->entities($primaryLabelText) . '" data-time="' . $sanitizer->entities($primaryTime) . '" data-views="' . (int) ($primary['views'] ?? 0) . '" data-uniques="' . (int) ($primary['uniques'] ?? 0) . '" data-sessions="' . (int) ($primary['sessions'] ?? 0) . '" data-compare-label="' . $sanitizer->entities($secondaryLabel . ': ' . $compareLabelText) . '" data-compare-views="' . (int) ($compare['views'] ?? 0) . '" data-compare-uniques="' . (int) ($compare['uniques'] ?? 0) . '" data-compare-sessions="' . (int) ($compare['sessions'] ?? 0) . '"></circle>';
+            $circles[] = '<circle class="pwna-point" cx="' . $x . '" cy="' . $yPrimary . '" r="4" data-label="' . self::h($primaryLabelText) . '" data-time="' . self::h($primaryTime) . '" data-views="' . (int) ($primary['views'] ?? 0) . '" data-uniques="' . (int) ($primary['uniques'] ?? 0) . '" data-sessions="' . (int) ($primary['sessions'] ?? 0) . '" data-compare-label="' . self::h($secondaryLabel . ': ' . $compareLabelText) . '" data-compare-views="' . (int) ($compare['views'] ?? 0) . '" data-compare-uniques="' . (int) ($compare['uniques'] ?? 0) . '" data-compare-sessions="' . (int) ($compare['sessions'] ?? 0) . '"></circle>';
         }
 
         $first = reset($primarySeries);
@@ -7235,7 +7361,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $lastLabel = isset($last['hour']) ? '23:00' : $this->formatDisplayDate($last['day']);
 
         $html  = '<div class="pwna-chart-wrap">';
-        $html .= '<svg class="pwna-chart" viewBox="0 0 ' . $width . ' ' . $height . '" role="img" aria-label="' . $sanitizer->entities($chartLabel) . '">';
+        $html .= '<svg class="pwna-chart" viewBox="0 0 ' . $width . ' ' . $height . '" role="img" aria-label="' . self::h($chartLabel) . '">';
         $html .= '<line x1="' . $padX . '" y1="' . ($padY + $plotHeight) . '" x2="' . ($padX + $plotWidth) . '" y2="' . ($padY + $plotHeight) . '" class="pwna-axis" />';
         $html .= '<line x1="' . $padX . '" y1="' . $padY . '" x2="' . $padX . '" y2="' . ($padY + $plotHeight) . '" class="pwna-axis" />';
         for($i = 0; $i <= 4; $i++) {
@@ -7247,10 +7373,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $html .= '<polyline fill="none" class="pwna-line-compare" points="' . implode(' ', $comparePoints) . '" />';
         $html .= '<polyline fill="none" class="pwna-line" points="' . implode(' ', $primaryPoints) . '" />';
         $html .= implode('', $circles);
-        $html .= '<text x="' . $padX . '" y="' . ($height - 6) . '" class="pwna-label">' . $sanitizer->entities($firstLabel) . '</text>';
-        $html .= '<text x="' . ($padX + $plotWidth) . '" y="' . ($height - 6) . '" class="pwna-label" text-anchor="end">' . $sanitizer->entities($lastLabel) . '</text>';
+        $html .= '<text x="' . $padX . '" y="' . ($height - 6) . '" class="pwna-label">' . self::h($firstLabel) . '</text>';
+        $html .= '<text x="' . ($padX + $plotWidth) . '" y="' . ($height - 6) . '" class="pwna-label" text-anchor="end">' . self::h($lastLabel) . '</text>';
         $html .= '</svg>';
-        $html .= '<div class="pwna-chart-tooltip" hidden><div class="pwna-chart-tooltip-day"></div><div class="pwna-chart-tooltip-time" hidden></div><div class="pwna-chart-tooltip-grid"><span>' . $sanitizer->entities($metricLabels['views']) . '</span><strong data-pwna-tip="views">0</strong><span>' . $sanitizer->entities($metricLabels['uniques']) . '</span><strong data-pwna-tip="uniques">0</strong><span>' . $sanitizer->entities($metricLabels['sessions']) . '</span><strong data-pwna-tip="sessions">0</strong></div><div class="pwna-chart-tooltip-compare" hidden><div class="pwna-chart-tooltip-day" data-pwna-tip="compare-day"></div><div class="pwna-chart-tooltip-grid"><span>' . $sanitizer->entities($metricLabels['views']) . '</span><strong data-pwna-tip="compare-views">0</strong><span>' . $sanitizer->entities($metricLabels['uniques']) . '</span><strong data-pwna-tip="compare-uniques">0</strong><span>' . $sanitizer->entities($metricLabels['sessions']) . '</span><strong data-pwna-tip="compare-sessions">0</strong></div></div></div>';
+        $html .= '<div class="pwna-chart-tooltip" hidden><div class="pwna-chart-tooltip-day"></div><div class="pwna-chart-tooltip-time" hidden></div><div class="pwna-chart-tooltip-grid"><span>' . self::h($metricLabels['views']) . '</span><strong data-pwna-tip="views">0</strong><span>' . self::h($metricLabels['uniques']) . '</span><strong data-pwna-tip="uniques">0</strong><span>' . self::h($metricLabels['sessions']) . '</span><strong data-pwna-tip="sessions">0</strong></div><div class="pwna-chart-tooltip-compare" hidden><div class="pwna-chart-tooltip-day" data-pwna-tip="compare-day"></div><div class="pwna-chart-tooltip-grid"><span>' . self::h($metricLabels['views']) . '</span><strong data-pwna-tip="compare-views">0</strong><span>' . self::h($metricLabels['uniques']) . '</span><strong data-pwna-tip="compare-uniques">0</strong><span>' . self::h($metricLabels['sessions']) . '</span><strong data-pwna-tip="compare-sessions">0</strong></div></div></div>';
         $html .= '</div>';
         return $html;
     }
@@ -7287,17 +7413,17 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $label = (string) ($row['label'] ?? (isset($row['day']) ? $this->formatDisplayDate($row['day']) : ''));
             $timeLabel = (string) ($row['time_label'] ?? (isset($row['hour']) ? sprintf('%02d:00–%02d:59', (int) $row['hour'], (int) $row['hour']) : ''));
             $key = isset($row['hour']) ? (string) $row['hour'] : (string) ($row['day'] ?? $index);
-            $circles[] = '<circle class="pwna-point" cx="' . $x . '" cy="' . $y . '" r="4" data-key="' . $sanitizer->entities($key) . '" data-label="' . $sanitizer->entities($label) . '" data-time="' . $sanitizer->entities($timeLabel) . '" data-views="' . (int) ($row['views'] ?? 0) . '" data-uniques="' . (int) ($row['uniques'] ?? 0) . '" data-sessions="' . (int) ($row['sessions'] ?? 0) . '"></circle>';
+            $circles[] = '<circle class="pwna-point" cx="' . $x . '" cy="' . $y . '" r="4" data-key="' . self::h($key) . '" data-label="' . self::h($label) . '" data-time="' . self::h($timeLabel) . '" data-views="' . (int) ($row['views'] ?? 0) . '" data-uniques="' . (int) ($row['uniques'] ?? 0) . '" data-sessions="' . (int) ($row['sessions'] ?? 0) . '"></circle>';
         }
 
         $first = reset($series);
         $last = end($series);
         $firstLabel = isset($first['hour']) ? '00:00' : $this->formatDisplayDate($first['day']);
         $lastLabel = isset($last['hour']) ? '23:00' : $this->formatDisplayDate($last['day']);
-        $liveAttr = $liveId !== '' ? ' data-pwna-chart-live="' . $sanitizer->entities($liveId) . '"' : '';
+        $liveAttr = $liveId !== '' ? ' data-pwna-chart-live="' . self::h($liveId) . '"' : '';
 
         $html  = '<div class="pwna-chart-wrap"' . $liveAttr . '>';
-        $html .= '<svg class="pwna-chart" viewBox="0 0 ' . $width . ' ' . $height . '" role="img" aria-label="' . $sanitizer->entities($chartLabel) . '">';
+        $html .= '<svg class="pwna-chart" viewBox="0 0 ' . $width . ' ' . $height . '" role="img" aria-label="' . self::h($chartLabel) . '">';
         $html .= '<line x1="' . $padX . '" y1="' . ($padY + $plotHeight) . '" x2="' . ($padX + $plotWidth) . '" y2="' . ($padY + $plotHeight) . '" class="pwna-axis" />';
         $html .= '<line x1="' . $padX . '" y1="' . $padY . '" x2="' . $padX . '" y2="' . ($padY + $plotHeight) . '" class="pwna-axis" />';
         for($i = 0; $i <= 4; $i++) {
@@ -7308,10 +7434,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
         $html .= '<polyline fill="none" class="pwna-line" points="' . implode(' ', $points) . '" />';
         $html .= implode('', $circles);
-        $html .= '<text x="' . $padX . '" y="' . ($height - 6) . '" class="pwna-label">' . $sanitizer->entities($firstLabel) . '</text>';
-        $html .= '<text x="' . ($padX + $plotWidth) . '" y="' . ($height - 6) . '" class="pwna-label" text-anchor="end">' . $sanitizer->entities($lastLabel) . '</text>';
+        $html .= '<text x="' . $padX . '" y="' . ($height - 6) . '" class="pwna-label">' . self::h($firstLabel) . '</text>';
+        $html .= '<text x="' . ($padX + $plotWidth) . '" y="' . ($height - 6) . '" class="pwna-label" text-anchor="end">' . self::h($lastLabel) . '</text>';
         $html .= '</svg>';
-        $html .= '<div class="pwna-chart-tooltip" hidden><div class="pwna-chart-tooltip-day"></div><div class="pwna-chart-tooltip-time" hidden></div><div class="pwna-chart-tooltip-grid"><span>' . $sanitizer->entities($metricLabels['views']) . '</span><strong data-pwna-tip="views">0</strong><span>' . $sanitizer->entities($metricLabels['uniques']) . '</span><strong data-pwna-tip="uniques">0</strong><span>' . $sanitizer->entities($metricLabels['sessions']) . '</span><strong data-pwna-tip="sessions">0</strong></div><div class="pwna-chart-tooltip-compare" hidden><div class="pwna-chart-tooltip-day" data-pwna-tip="compare-day"></div><div class="pwna-chart-tooltip-grid"><span>' . $sanitizer->entities($metricLabels['views']) . '</span><strong data-pwna-tip="compare-views">0</strong><span>' . $sanitizer->entities($metricLabels['uniques']) . '</span><strong data-pwna-tip="compare-uniques">0</strong><span>' . $sanitizer->entities($metricLabels['sessions']) . '</span><strong data-pwna-tip="compare-sessions">0</strong></div></div></div>';
+        $html .= '<div class="pwna-chart-tooltip" hidden><div class="pwna-chart-tooltip-day"></div><div class="pwna-chart-tooltip-time" hidden></div><div class="pwna-chart-tooltip-grid"><span>' . self::h($metricLabels['views']) . '</span><strong data-pwna-tip="views">0</strong><span>' . self::h($metricLabels['uniques']) . '</span><strong data-pwna-tip="uniques">0</strong><span>' . self::h($metricLabels['sessions']) . '</span><strong data-pwna-tip="sessions">0</strong></div><div class="pwna-chart-tooltip-compare" hidden><div class="pwna-chart-tooltip-day" data-pwna-tip="compare-day"></div><div class="pwna-chart-tooltip-grid"><span>' . self::h($metricLabels['views']) . '</span><strong data-pwna-tip="compare-views">0</strong><span>' . self::h($metricLabels['uniques']) . '</span><strong data-pwna-tip="compare-uniques">0</strong><span>' . self::h($metricLabels['sessions']) . '</span><strong data-pwna-tip="compare-sessions">0</strong></div></div></div>';
         $html .= '</div>';
         return $html;
     }
@@ -7567,7 +7693,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $topEvents = !empty($this->monthlyReportIncludeEvents) ? $this->getTopEvents($range, 10, []) : [];
 
         $siteName = $this->getReportSiteName();
-        $subject = ($isTest ? '[TEST] ' : '') . (__('NativeAnalytics monthly report -', __FILE__) . ' ') . $siteName . ' - ' . (string) $range['title'];
+        $subject = ($isTest ? '[TEST] ' : '') . (self::plain(__('NativeAnalytics monthly report -', __FILE__)) . ' ') . $siteName . ' - ' . (string) $range['title'];
         $html = $this->renderMonthlyReportHtml($range, $summary, $quality, $summary404, $topPages, $referrers, $eventSummary, $topEvents, $isTest);
         $text = $this->renderMonthlyReportText($range, $summary, $quality, $summary404, $topPages, $referrers, $eventSummary, $topEvents, $isTest);
 
@@ -8043,8 +8169,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $html = '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#222;line-height:1.45;">';
         $html .= '<h1 style="font-size:22px;margin:0 0 6px;">' . ($isTest ? '[TEST] ' : '') . (__('NativeAnalytics monthly report', __FILE__) . '</h1>');
         if($isTest) $html .= ('<p style="margin:0 0 12px;padding:8px 10px;background:#fff8e1;border:1px solid #e6d48a;color:#5f4a00;">' . __('This is a manually sent test report. The normal monthly send marker was not updated.', __FILE__) . '</p>');
-        if(!empty($range['report_note'])) $html .= '<p style="margin:0 0 12px;padding:8px 10px;background:#eef6fb;border:1px solid #c7dbe8;color:#2b5368;">' . $s->entities((string) $range['report_note']) . '</p>';
-        $html .= '<p style="margin:0 0 18px;color:#666;">' . $s->entities($this->getReportSiteName()) . ' · ' . $s->entities((string) $range['title']) . ' · ' . $s->entities($this->formatDisplayRange($range)) . '</p>';
+        if(!empty($range['report_note'])) $html .= '<p style="margin:0 0 12px;padding:8px 10px;background:#eef6fb;border:1px solid #c7dbe8;color:#2b5368;">' . self::h((string) $range['report_note']) . '</p>';
+        $html .= '<p style="margin:0 0 18px;color:#666;">' . self::h($this->getReportSiteName()) . ' · ' . self::h((string) $range['title']) . ' · ' . self::h($this->formatDisplayRange($range)) . '</p>';
         $html .= '<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px;">';
         $html .= '<tr>';
         $html .= $this->renderMonthlyReportMetricCell(__('Page views', __FILE__), (int) ($summary['views'] ?? 0));
@@ -8117,30 +8243,30 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             });
         }
 
-        $html .= '<p style="margin:20px 0 0;"><a href="' . $s->entities($dashboardUrl) . ('" style="display:inline-block;padding:9px 14px;border:1px solid #2f6f9f;text-decoration:none;color:#2f6f9f;">' . __('Open full analytics dashboard', __FILE__) . '</a></p>');
+        $html .= '<p style="margin:20px 0 0;"><a href="' . self::h($dashboardUrl) . ('" style="display:inline-block;padding:9px 14px;border:1px solid #2f6f9f;text-decoration:none;color:#2f6f9f;">' . __('Open full analytics dashboard', __FILE__) . '</a></p>');
         $html .= '</body></html>';
         return $html;
     }
 
     protected function renderMonthlyReportMetricCell($label, $value) {
         $s = $this->wire('sanitizer');
-        return '<td style="border:1px solid #ddd;background:#f7f7f7;"><div style="font-size:12px;color:#666;">' . $s->entities((string) $label) . '</div><strong style="font-size:20px;">' . $s->entities((string) $value) . '</strong></td>';
+        return '<td style="border:1px solid #ddd;background:#f7f7f7;"><div style="font-size:12px;color:#666;">' . self::h((string) $label) . '</div><strong style="font-size:20px;">' . self::h((string) $value) . '</strong></td>';
     }
 
     protected function renderMonthlyReportTable($title, array $headers, array $rows, callable $mapRow) {
         $s = $this->wire('sanitizer');
-        $html = '<h2 style="font-size:17px;margin:22px 0 8px;">' . $s->entities((string) $title) . '</h2>';
+        $html = '<h2 style="font-size:17px;margin:22px 0 8px;">' . self::h((string) $title) . '</h2>';
         if(!$rows) return $html . ('<p style="color:#777;margin:0 0 12px;">' . __('No data for this period.', __FILE__) . '</p>');
         $html .= '<table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 14px;">';
         $html .= '<tr>';
         foreach($headers as $header) {
-            $html .= '<th align="left" style="border-bottom:1px solid #ddd;background:#f3f3f3;">' . $s->entities((string) $header) . '</th>';
+            $html .= '<th align="left" style="border-bottom:1px solid #ddd;background:#f3f3f3;">' . self::h((string) $header) . '</th>';
         }
         $html .= '</tr>';
         foreach($rows as $row) {
             $html .= '<tr>';
             foreach($mapRow($row) as $cell) {
-                $html .= '<td style="border-bottom:1px solid #eee;vertical-align:top;">' . $s->entities((string) $cell) . '</td>';
+                $html .= '<td style="border-bottom:1px solid #eee;vertical-align:top;">' . self::h((string) $cell) . '</td>';
             }
             $html .= '</tr>';
         }
@@ -8150,60 +8276,60 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     protected function renderMonthlyReportText(array $range, array $summary, array $quality, array $summary404, array $topPages, array $referrers, array $eventSummary, array $topEvents, $isTest = false) {
         $lines = [];
-        $lines[] = ($isTest ? '[TEST] ' : '') . __('NativeAnalytics monthly report', __FILE__);
-        if($isTest) $lines[] = __('This is a manually sent test report. The normal monthly send marker was not updated.', __FILE__);
+        $lines[] = ($isTest ? '[TEST] ' : '') . self::plain(__('NativeAnalytics monthly report', __FILE__));
+        if($isTest) $lines[] = self::plain(__('This is a manually sent test report. The normal monthly send marker was not updated.', __FILE__));
         if(!empty($range['report_note'])) $lines[] = (string) $range['report_note'];
         $lines[] = $this->getReportSiteName() . ' - ' . (string) $range['title'] . ' - ' . $this->formatDisplayRange($range);
         $lines[] = '';
-        $lines[] = (__('Page views:', __FILE__) . ' ') . (int) ($summary['views'] ?? 0);
-        $lines[] = (__('Unique visitors:', __FILE__) . ' ') . (int) ($summary['uniques'] ?? 0);
-        $lines[] = (__('Sessions:', __FILE__) . ' ') . (int) ($summary['sessions'] ?? 0);
+        $lines[] = (self::plain(__('Page views:', __FILE__)) . ' ') . (int) ($summary['views'] ?? 0);
+        $lines[] = (self::plain(__('Unique visitors:', __FILE__)) . ' ') . (int) ($summary['uniques'] ?? 0);
+        $lines[] = (self::plain(__('Sessions:', __FILE__)) . ' ') . (int) ($summary['sessions'] ?? 0);
         $lines[] = '404 hits: ' . (int) ($summary404['views'] ?? 0);
-        $lines[] = (__('Events:', __FILE__) . ' ') . (int) ($eventSummary['events'] ?? 0);
-        $lines[] = (__('Avg. pages/session:', __FILE__) . ' ') . number_format((float) ($quality['avg_pages_per_session'] ?? 0), 2);
-        $lines[] = (__('Single-page rate:', __FILE__) . ' ') . (string) ($quality['single_page_rate'] ?? 0) . '%';
+        $lines[] = (self::plain(__('Events:', __FILE__)) . ' ') . (int) ($eventSummary['events'] ?? 0);
+        $lines[] = (self::plain(__('Avg. pages/session:', __FILE__)) . ' ') . number_format((float) ($quality['avg_pages_per_session'] ?? 0), 2);
+        $lines[] = (self::plain(__('Single-page rate:', __FILE__)) . ' ') . (string) ($quality['single_page_rate'] ?? 0) . '%';
         $lines[] = '';
 
         if(!empty($this->monthlyReportIncludeTopPages)) {
-            $lines[] = __('Top pages:', __FILE__);
+            $lines[] = self::plain(__('Top pages:', __FILE__));
             foreach($topPages as $row) {
                 $label = ($row['page_title'] ?? '') !== '' ? ($row['page_title'] . ' (' . ($row['path'] ?? '') . ')') : ($row['path'] ?? '');
                 $lines[] = '- ' . $label . ': ' . (int) ($row['views'] ?? 0) . ' views';
             }
-            if(!$topPages) $lines[] = __('- No data', __FILE__);
+            if(!$topPages) $lines[] = self::plain(__('- No data', __FILE__));
             $lines[] = '';
         }
 
         if(!empty($this->monthlyReportIncludeReferrers)) {
-            $lines[] = __('Top referrers:', __FILE__);
+            $lines[] = self::plain(__('Top referrers:', __FILE__));
             foreach($referrers as $row) {
                 $lines[] = '- ' . ($row['referrer_host'] ?? '') . ': ' . (int) ($row['views'] ?? 0) . ' views';
             }
-            if(!$referrers) $lines[] = __('- No data', __FILE__);
+            if(!$referrers) $lines[] = self::plain(__('- No data', __FILE__));
             $lines[] = '';
         }
 
         if(!empty($this->monthlyReportIncludeChannels)) {
             $channels = $this->getTopChannels($range, 8, []);
-            $lines[] = __('Channels (first-touch sessions):', __FILE__);
+            $lines[] = self::plain(__('Channels (first-touch sessions):', __FILE__));
             foreach($channels as $row) {
                 $lines[] = '- ' . ($row['label'] ?? '') . ': ' . (int) ($row['sessions'] ?? 0) . ' sessions';
             }
-            if(!$channels) $lines[] = __('- No data', __FILE__);
+            if(!$channels) $lines[] = self::plain(__('- No data', __FILE__));
             $lines[] = '';
         }
 
         if(!empty($this->monthlyReportIncludeEvents)) {
-            $lines[] = __('Top engagement events:', __FILE__);
+            $lines[] = self::plain(__('Top engagement events:', __FILE__));
             foreach($topEvents as $row) {
                 $meta = $this->formatMonthlyReportEventMeta($row);
                 $lines[] = '- ' . ($row['event_group'] ?? '') . ' / ' . ($row['event_name'] ?? '') . ($meta !== '' ? ' / ' . $meta : '') . ': ' . (int) ($row['events'] ?? 0) . ' events';
             }
-            if(!$topEvents) $lines[] = __('- No data', __FILE__);
+            if(!$topEvents) $lines[] = self::plain(__('- No data', __FILE__));
             $lines[] = '';
         }
 
-        $lines[] = (__('Open full analytics dashboard:', __FILE__) . ' ') . $this->getAnalyticsDashboardUrl();
+        $lines[] = (self::plain(__('Open full analytics dashboard:', __FILE__)) . ' ') . $this->getAnalyticsDashboardUrl();
         return implode("\n", $lines);
     }
 

@@ -114,7 +114,7 @@ Table,Tablica,,site/modules/NativeAnalytics/NativeAnalytics.module.php,51c45b795
 Rows,Redci,,site/modules/NativeAnalytics/NativeAnalytics.module.php,530f488f7a9800411efc6926ab189708
 Size,Veličina,,site/modules/NativeAnalytics/NativeAnalytics.module.php,6f6cb72d544962fa333e2e34ce64f719
 "Automatic cleanup runs daily via LazyCron. Last cleanup:","Automatsko čišćenje izvodi se dnevno preko LazyCrona. Zadnje čišćenje:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5bb5a85b9e2fcc3205fd6b3112211bf8
-"&middot; Last disk reclaim:","&middot; Zadnje oslobađanje prostora:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1420c75c031ca5c8cfcc44d83d4712c4
+"· Last disk reclaim:","· Zadnje oslobađanje prostora:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ebc06aa05a2c12fc488149e8e8dbefb6
 "Purge old data now","Očisti stare podatke sada",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2d7c5898c7a32a5f74eaf0b069e6041b
 "Reclaim disk space now","Oslobodi prostor na disku sada",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dc4fb68ea503bf6cc502964574ee0b0d
 "Save any changed retention values first. ""Purge old data now"" applies the retention limits above immediately; ""Reclaim disk space now"" rebuilds the tables so freed space returns to the filesystem.","Najprije spremite promijenjene vrijednosti čuvanja. „Očisti stare podatke sada“ odmah primjenjuje gornja ograničenja čuvanja; „Oslobodi prostor na disku sada“ ponovno izgrađuje tablice kako bi se oslobođeni prostor vratio datotečnom sustavu.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,97ff8b4672119f202ba79c8eff70ef42
@@ -143,6 +143,9 @@ Status:,Stanje:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,24a23d7
 "Dashboard auto-refresh (seconds)","Automatsko osvježavanje nadzorne ploče (sekunde)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,649d4598fc39b2458e60e61fc508fa5e
 "Set to 0 to disable auto-refresh. Minimum 5 seconds when enabled.","Postavite 0 za isključivanje automatskog osvježavanja. Najmanje 5 sekundi kada je uključeno.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,39d3156b10e72ae2e94712fbe84c00a6
 "How often the open dashboard refreshes live figures (cards, chart, current visitors). Polling automatically pauses while the browser tab is hidden and resumes when you return, to avoid needless server load.","Koliko često otvorena nadzorna ploča osvježava žive podatke (kartice, grafikon, trenutni posjetitelji). Osvježavanje se automatski zaustavlja dok je kartica preglednika skrivena i nastavlja kada se vratite, kako se poslužitelj ne bi nepotrebno opterećivao.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6a02f7ba4f506dfabfb7e235979b0978
+"Dashboard data cache (minutes)","Predmemorija podataka nadzorne ploče (minute)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,274916868142740b76051812320af903
+"Set to 0 to compute everything on every page view (slow on sites with a lot of traffic).","Postavite 0 da se pri svakom otvaranju sve izračuna iznova (sporo na stranicama s puno prometa).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,da7305993224a9486ec5a34ec70c749e
+"The dashboard keeps its computed reports for this long, so it opens at once instead of running all report queries again. Older data is shown immediately with its time and renewed in the background. Current visitors are always live, and ""Refresh now"" always computes fresh data.","Nadzorna ploča toliko dugo čuva izračunata izvješća pa se otvara odmah, bez ponovnog pokretanja svih upita. Stariji podaci prikazuju se odmah s navedenim vremenom i obnavljaju se u pozadini. Trenutni posjetitelji uvijek su uživo, a „Osvježi sada“ uvijek izračuna svježe podatke.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,44f988c92c9580ab9aec6e5da156dd82
 "Ignore query strings in stored paths","Zanemari nizove upita u pohranjenim putanjama",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a3e5be37895f4e8752e4fa855e01619c
 "Recommended. Store canonical page paths without URL query strings such as ?utm= or ?it= so page stats stay grouped correctly.","Preporučeno. Pohranjuje kanonske putanje stranica bez nizova upita poput ?utm= ili ?it=, kako bi statistika stranica ostala ispravno grupirana.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5b223d6fc3a5d3caf88b4fa0bf807ee1
 "Exclude logged-in roles from tracking","Isključi prijavljene uloge iz praćenja",,site/modules/NativeAnalytics/NativeAnalytics.module.php,84dcd2ec1d26f75cb35a43afa5cc6e48
@@ -431,6 +434,11 @@ Devices,Uređaji,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php
 Device,Uređaj,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e0ac20adce6ffee48c7151b070aa5737
 "Operating systems","Operacijski sustavi",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,43574ab73a6cbc674506ff003387dcb1
 OS,OS,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,17bc10091293fdc562a6db69940ee924
+"Data from %s.","Podaci od %s.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a44a0ca52c051d9a95e9b445691c965c
+Updating…,"Osvježavam …",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,805a5e568de319f7ed3bddc6a5866d68
+"Newer data is ready.","Noviji podaci su spremni.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6f452efaa801fa49ef4f3ee00b579473
+"Show it",Prikaži,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5353f85418e981ea1a2fec50048ab445
+"Update failed","Ažuriranje nije uspjelo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d7d82d9c1d7f68064d14e673d53eb19
 "ZipArchive is required for DOCX export.","Za izvoz u DOCX potreban je ZipArchive.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,699166913c380279b019fdad1ba9a5be
 "NativeAnalytics report","Izvješće NativeAnalytics",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b031110b18d9d3b0c5bdea2a332bbbdf
 Generated:,Generirano:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8b6fdd5b434d04ce300ef90054532431
@@ -585,7 +593,7 @@ Event,Događaj,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a
 "(prefix). Event steps:","(prefiks). Koraci događaja:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9ab4bdbed579379aef9f1f6a841aaf8d
 ". Prefix any line with",". Ispred bilo kojeg retka dodajte",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2a0e0501cfeab6dac9896a3fc1942974
 "for a custom label. Page and event steps can be mixed. Up to 8 steps.","za prilagođenu oznaku. Koraci stranica i događaja mogu se miješati. Najviše 8 koraka.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b10b7cc2a17273751674f34873ddae0b
-"Save &amp; run funnel","Spremi i pokreni lijevak",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e301d62c318d23473d6abec6647fe626
+"Save & run funnel","Spremi i pokreni lijevak",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f79bcdf6e5e14f21209a86ccf3eb177a
 "Add at least two steps above to build a funnel.","Dodajte gore barem dva koraka kako biste izgradili lijevak.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aae0b6cadaebbd6006466653001b238b
 "No sessions matched the first step in this date range. Check the paths against your Top pages, and remember paths are stored without query strings when that option is enabled.","U ovom razdoblju nijedna sesija nije odgovarala prvom koraku. Usporedite putanje s najposjećenijim stranicama i imajte na umu da se putanje pohranjuju bez nizova upita kada je ta opcija uključena.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9b4a0841bea2ae9590d7dcf267dd56ac
 "sessions ·","sesija ·",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bc96d947149ee8498956a9624d924d62
@@ -689,7 +697,6 @@ Maintenance,Održavanje,,site/modules/NativeAnalytics/ProcessNativeAnalytics.mod
 Block,Blokiraj,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e1e4c8c9ccd9fc39c391da4bcd093fb2
 "Last seen","Zadnji put viđen",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,55d95901560108d4e26d394794dd5e14
 "No data yet.","Još nema podataka.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2ad26ed3fcd05ffc1b00fdaf4f2dacb2
-"Update failed","Ažuriranje nije uspjelo",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d7d82d9c1d7f68064d14e673d53eb19
 "Live · updated just now","Uživo · upravo ažurirano",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0348265485541da62bf6bdb21d423832
 "Updated just now","Upravo ažurirano",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1273a212ba343c5abcdd4a7ba190f313
 "Paused (tab hidden)","Pauzirano (kartica skrivena)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,37e2e094a742e36fcb60d9a7658f2461

@@ -114,7 +114,7 @@ Table,Tabelle,,site/modules/NativeAnalytics/NativeAnalytics.module.php,51c45b795
 Rows,Zeilen,,site/modules/NativeAnalytics/NativeAnalytics.module.php,530f488f7a9800411efc6926ab189708
 Size,Größe,,site/modules/NativeAnalytics/NativeAnalytics.module.php,6f6cb72d544962fa333e2e34ce64f719
 "Automatic cleanup runs daily via LazyCron. Last cleanup:","Die automatische Bereinigung läuft täglich über LazyCron. Letzte Bereinigung:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5bb5a85b9e2fcc3205fd6b3112211bf8
-"&middot; Last disk reclaim:","&middot; Letzte Speicherfreigabe:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,1420c75c031ca5c8cfcc44d83d4712c4
+"· Last disk reclaim:","· Letzte Speicherfreigabe:",,site/modules/NativeAnalytics/NativeAnalytics.module.php,ebc06aa05a2c12fc488149e8e8dbefb6
 "Purge old data now","Alte Daten jetzt bereinigen",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2d7c5898c7a32a5f74eaf0b069e6041b
 "Reclaim disk space now","Speicherplatz jetzt freigeben",,site/modules/NativeAnalytics/NativeAnalytics.module.php,dc4fb68ea503bf6cc502964574ee0b0d
 "Save any changed retention values first. ""Purge old data now"" applies the retention limits above immediately; ""Reclaim disk space now"" rebuilds the tables so freed space returns to the filesystem.","Speichern Sie zuerst geänderte Aufbewahrungswerte. „Alte Daten jetzt bereinigen“ wendet die obigen Aufbewahrungsgrenzen sofort an; „Speicherplatz jetzt freigeben“ baut die Tabellen neu auf, damit freier Platz an das Dateisystem zurückgeht.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,97ff8b4672119f202ba79c8eff70ef42
@@ -143,6 +143,9 @@ Status:,Status:,,site/modules/NativeAnalytics/NativeAnalytics.module.php,24a23d7
 "Dashboard auto-refresh (seconds)","Automatische Dashboard-Aktualisierung (Sekunden)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,649d4598fc39b2458e60e61fc508fa5e
 "Set to 0 to disable auto-refresh. Minimum 5 seconds when enabled.","0 deaktiviert die automatische Aktualisierung. Mindestens 5 Sekunden, wenn aktiviert.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,39d3156b10e72ae2e94712fbe84c00a6
 "How often the open dashboard refreshes live figures (cards, chart, current visitors). Polling automatically pauses while the browser tab is hidden and resumes when you return, to avoid needless server load.","Wie oft das geöffnete Dashboard Live-Werte aktualisiert (Karten, Diagramm, aktuelle Besucher). Die Abfrage pausiert automatisch, solange der Browser-Tab verborgen ist, und läuft weiter, wenn Sie zurückkehren, um unnötige Serverlast zu vermeiden.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,6a02f7ba4f506dfabfb7e235979b0978
+"Dashboard data cache (minutes)","Dashboard-Datencache (Minuten)",,site/modules/NativeAnalytics/NativeAnalytics.module.php,274916868142740b76051812320af903
+"Set to 0 to compute everything on every page view (slow on sites with a lot of traffic).","Mit 0 wird bei jedem Seitenaufruf alles neu berechnet (langsam auf Websites mit viel Traffic).",,site/modules/NativeAnalytics/NativeAnalytics.module.php,da7305993224a9486ec5a34ec70c749e
+"The dashboard keeps its computed reports for this long, so it opens at once instead of running all report queries again. Older data is shown immediately with its time and renewed in the background. Current visitors are always live, and ""Refresh now"" always computes fresh data.","Das Dashboard behält seine berechneten Berichte so lange, damit es sofort öffnet, statt alle Berichtsabfragen erneut auszuführen. Ältere Daten werden sofort mit ihrem Zeitpunkt angezeigt und im Hintergrund erneuert. Aktuelle Besucher sind immer live, und „Jetzt aktualisieren“ berechnet immer frische Daten.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,44f988c92c9580ab9aec6e5da156dd82
 "Ignore query strings in stored paths","Query-Strings in gespeicherten Pfaden ignorieren",,site/modules/NativeAnalytics/NativeAnalytics.module.php,a3e5be37895f4e8752e4fa855e01619c
 "Recommended. Store canonical page paths without URL query strings such as ?utm= or ?it= so page stats stay grouped correctly.","Empfohlen. Speichert kanonische Seitenpfade ohne Query-Strings wie ?utm= oder ?it=, damit Seitenstatistiken korrekt gruppiert bleiben.",,site/modules/NativeAnalytics/NativeAnalytics.module.php,5b223d6fc3a5d3caf88b4fa0bf807ee1
 "Exclude logged-in roles from tracking","Angemeldete Rollen vom Tracking ausschließen",,site/modules/NativeAnalytics/NativeAnalytics.module.php,84dcd2ec1d26f75cb35a43afa5cc6e48
@@ -431,6 +434,11 @@ Devices,Geräte,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,
 Device,Gerät,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e0ac20adce6ffee48c7151b070aa5737
 "Operating systems",Betriebssysteme,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,43574ab73a6cbc674506ff003387dcb1
 OS,OS,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,17bc10091293fdc562a6db69940ee924
+"Data from %s.","Daten von %s.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a44a0ca52c051d9a95e9b445691c965c
+Updating…,"Wird aktualisiert …",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,805a5e568de319f7ed3bddc6a5866d68
+"Newer data is ready.","Neuere Daten sind bereit.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6f452efaa801fa49ef4f3ee00b579473
+"Show it",Anzeigen,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5353f85418e981ea1a2fec50048ab445
+"Update failed","Aktualisierung fehlgeschlagen",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d7d82d9c1d7f68064d14e673d53eb19
 "ZipArchive is required for DOCX export.","Für den DOCX-Export wird ZipArchive benötigt.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,699166913c380279b019fdad1ba9a5be
 "NativeAnalytics report",NativeAnalytics-Bericht,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b031110b18d9d3b0c5bdea2a332bbbdf
 Generated:,Erstellt:,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8b6fdd5b434d04ce300ef90054532431
@@ -585,7 +593,7 @@ Event,Ereignis,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a
 "(prefix). Event steps:","(Präfix). Ereignisschritte:",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9ab4bdbed579379aef9f1f6a841aaf8d
 ". Prefix any line with",". Stellen Sie einer Zeile",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2a0e0501cfeab6dac9896a3fc1942974
 "for a custom label. Page and event steps can be mixed. Up to 8 steps.","für ein eigenes Label voran. Seiten- und Ereignisschritte lassen sich mischen. Bis zu 8 Schritte.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b10b7cc2a17273751674f34873ddae0b
-"Save &amp; run funnel","Speichern &amp; Funnel ausführen",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e301d62c318d23473d6abec6647fe626
+"Save & run funnel","Speichern & Funnel ausführen",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f79bcdf6e5e14f21209a86ccf3eb177a
 "Add at least two steps above to build a funnel.","Fügen Sie oben mindestens zwei Schritte hinzu, um einen Funnel zu erstellen.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aae0b6cadaebbd6006466653001b238b
 "No sessions matched the first step in this date range. Check the paths against your Top pages, and remember paths are stored without query strings when that option is enabled.","In diesem Zeitraum hat keine Sitzung den ersten Schritt erfüllt. Vergleichen Sie die Pfade mit Ihren Top-Seiten und beachten Sie, dass Pfade ohne Query-Strings gespeichert werden, wenn diese Option aktiviert ist.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9b4a0841bea2ae9590d7dcf267dd56ac
 "sessions ·","Sitzungen ·",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bc96d947149ee8498956a9624d924d62
@@ -689,7 +697,6 @@ Maintenance,Wartung,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.
 Block,Blockieren,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e1e4c8c9ccd9fc39c391da4bcd093fb2
 "Last seen","Zuletzt gesehen",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,55d95901560108d4e26d394794dd5e14
 "No data yet.","Noch keine Daten.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2ad26ed3fcd05ffc1b00fdaf4f2dacb2
-"Update failed","Aktualisierung fehlgeschlagen",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d7d82d9c1d7f68064d14e673d53eb19
 "Live · updated just now","Live · gerade aktualisiert",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0348265485541da62bf6bdb21d423832
 "Updated just now","Gerade aktualisiert",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1273a212ba343c5abcdd4a7ba190f313
 "Paused (tab hidden)","Pausiert (Tab verborgen)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,37e2e094a742e36fcb60d9a7658f2461

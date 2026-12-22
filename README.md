@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.46** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.47** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -39,15 +39,15 @@ The installer checks all of this first. If a requirement is missing, nothing is 
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.46
+## Latest release: 1.0.47
 
-- **Three more bundled translations: Español, Français, Italiano** — next to Slovenščina, Deutsch and Hrvatski. On multi-language sites the translation is installed automatically into the matching language (recognised by its name or title, e.g. `fr`, `french`, `Français`); phrases you translated yourself are kept.
-- The translations are ordinary ProcessWire translation files in `languages/` (`sl`, `de`, `hr`, `es`, `fr`, `it`), so you can edit them under *Setup → Languages*, or install them by hand under *Module information → Languages → install translations*.
-- Fix: the dashboard range line ("Last 30 days") is now translated too.
+- **The dashboard opens at once on busy sites.** Computed reports are cached per range and filter (default 5 minutes). Older data is shown immediately with its time and renewed in the background; "Refresh now" always computes fresh data. Setting: *Data retention & performance → Dashboard data cache (minutes)*.
+- Live updates no longer recompute the totals of the whole range every 10 seconds — at most once a minute; current visitors stay live.
+- Fix: translated screens showed `&#039;` instead of apostrophes (French, Italian), and `&middot;` / `&amp;` appeared literally.
 
-## Previous release: 1.0.45
+## Previous release: 1.0.46
 
-- Bundled translations introduced (Slovenian, German, Croatian) with automatic install; every translatable phrase is found by ProcessWire's translator.
+- Three more bundled translations: Español, Français, Italiano — next to Slovenščina, Deutsch and Hrvatski, installed automatically into the matching site language.
 
 Full history: [CHANGELOG.md](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md)
 

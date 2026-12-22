@@ -6,7 +6,7 @@ class ProcessNativeAnalytics extends Process {
         return [
             'title' => 'NativeAnalytics Dashboard',
             'summary' => 'Dashboard for the NativeAnalytics module.',
-            'version' => 1046,
+            'version' => 1047,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'permission' => 'nativeanalytics-view',
             'icon' => 'area-chart',
@@ -68,7 +68,7 @@ class ProcessNativeAnalytics extends Process {
 
         $nonce = trim((string) $nonce);
         if($nonce === '' || !preg_match('/^[A-Za-z0-9+\/_=-]+$/', $nonce)) return '';
-        return ' nonce="' . $this->sanitizer->entities($nonce) . '"';
+        return ' nonce="' . NativeAnalytics::h($nonce) . '"';
     }
 
     public function uninstall() {
@@ -201,53 +201,55 @@ public function ___execute() {
     if($pageId > 0) $filters['page_id'] = $pageId;
     if($template !== '') $filters['template'] = $template;
 
-    $summary = $analytics->getSummary($rangeSpec, $filters);
-    $quality = $analytics->getSessionQuality($rangeSpec, $filters);
-    $current = $analytics->getCurrentVisitorsSummary((int) $analytics->realtimeWindowMinutes, $filters);
-    $summary404 = $analytics->get404Summary($rangeSpec);
-    $series = $analytics->getDailySeries($rangeSpec, $filters);
-    $hourlySeries = $analytics->getHourlySeries($rangeMeta['rangeSpec']['end_date'] ?? date('Y-m-d'), $filters);
-    $pages = $analytics->getTopPages($rangeSpec, 15, $filters);
-    $landing = $analytics->getTopLandingPages($rangeSpec, 10, $filters);
-    $exits = $analytics->getTopExitPages($rangeSpec, 10, $filters);
-    $currentVisitors = $analytics->getCurrentVisitors((int) $analytics->realtimeWindowMinutes, 25, $filters);
-    $top404 = $analytics->getTop404Paths($rangeSpec, 12);
-    $referrers = $analytics->getTopReferrers($rangeSpec, 10, $filters);
-    $searchTerms = $analytics->getTopSearchTerms($rangeSpec, 10, $filters);
-    $campaigns = $analytics->getTopCampaigns($rangeSpec, 10, $filters);
-    $channels = $analytics->getTopChannels($rangeSpec, 12, $filters);
-    $attributedCampaigns = $analytics->getAttributedCampaigns($rangeSpec, 10, $filters);
-    $browsers = $analytics->getBreakdown('browser', $rangeSpec, 10, $filters);
-    $devices = $analytics->getBreakdown('device_type', $rangeSpec, 10, $filters);
-    $os = $analytics->getBreakdown('os', $rangeSpec, 10, $filters);
-    $templates = $analytics->getBreakdown('template', $rangeSpec, 20, []);
-    $health = $analytics->getHealthSnapshot();
     $compareMeta = $this->getCompareMeta($analytics, $rangeMeta);
+    $this->openDataBundle($analytics, $rangeMeta, $compareMeta, $filters);
+
+    $summary = $this->reportData('getSummary', [$rangeSpec, $filters]);
+    $quality = $this->reportData('getSessionQuality', [$rangeSpec, $filters]);
+    $current = $analytics->getCurrentVisitorsSummary((int) $analytics->realtimeWindowMinutes, $filters);
+    $summary404 = $this->reportData('get404Summary', [$rangeSpec]);
+    $series = $this->reportData('getDailySeries', [$rangeSpec, $filters]);
+    $hourlySeries = $this->reportData('getHourlySeries', [$rangeMeta['rangeSpec']['end_date'] ?? date('Y-m-d'), $filters]);
+    $pages = $this->reportData('getTopPages', [$rangeSpec, 15, $filters]);
+    $landing = $this->reportData('getTopLandingPages', [$rangeSpec, 10, $filters]);
+    $exits = $this->reportData('getTopExitPages', [$rangeSpec, 10, $filters]);
+    $currentVisitors = $analytics->getCurrentVisitors((int) $analytics->realtimeWindowMinutes, 25, $filters);
+    $top404 = $this->reportData('getTop404Paths', [$rangeSpec, 12]);
+    $referrers = $this->reportData('getTopReferrers', [$rangeSpec, 10, $filters]);
+    $searchTerms = $this->reportData('getTopSearchTerms', [$rangeSpec, 10, $filters]);
+    $campaigns = $this->reportData('getTopCampaigns', [$rangeSpec, 10, $filters]);
+    $channels = $this->reportData('getTopChannels', [$rangeSpec, 12, $filters]);
+    $attributedCampaigns = $this->reportData('getAttributedCampaigns', [$rangeSpec, 10, $filters]);
+    $browsers = $this->reportData('getBreakdown', ['browser', $rangeSpec, 10, $filters]);
+    $devices = $this->reportData('getBreakdown', ['device_type', $rangeSpec, 10, $filters]);
+    $os = $this->reportData('getBreakdown', ['os', $rangeSpec, 10, $filters]);
+    $templates = $this->reportData('getBreakdown', ['template', $rangeSpec, 20, []]);
+    $health = $analytics->getHealthSnapshot();
 
     $compareSummary = [];
     $compareQuality = [];
     $compareSummary404 = [];
     $compareSeries = [];
     if($compareMeta['enabled']) {
-        $compareSummary = $analytics->getSummary($compareMeta['rangeSpec'], $filters);
-        $compareQuality = $analytics->getSessionQuality($compareMeta['rangeSpec'], $filters);
-        $compareSummary404 = $analytics->get404Summary($compareMeta['rangeSpec']);
-        $compareSeries = $analytics->getDailySeries($compareMeta['rangeSpec'], $filters);
+        $compareSummary = $this->reportData('getSummary', [$compareMeta['rangeSpec'], $filters]);
+        $compareQuality = $this->reportData('getSessionQuality', [$compareMeta['rangeSpec'], $filters]);
+        $compareSummary404 = $this->reportData('get404Summary', [$compareMeta['rangeSpec']]);
+        $compareSeries = $this->reportData('getDailySeries', [$compareMeta['rangeSpec'], $filters]);
     }
 
-    $eventSummary = $analytics->getEventSummary($rangeSpec, $filters);
-    $eventFormSummary = $analytics->getEventSummary($rangeSpec, $filters, 'form');
-    $eventDownloadSummary = $analytics->getEventSummary($rangeSpec, $filters, 'download');
-    $eventContactSummary = $analytics->getEventSummary($rangeSpec, $filters, 'contact');
-    $eventNavigationSummary = $analytics->getEventSummary($rangeSpec, $filters, 'navigation');
-    $eventSeries = $analytics->getEventDailySeries($rangeSpec, $filters);
-    $topEvents = $analytics->getTopEvents($rangeSpec, 12, $filters);
-    $topDownloads = $analytics->getTopEvents($rangeSpec, 10, $filters, 'download');
-    $topForms = $analytics->getTopEvents($rangeSpec, 10, $filters, 'form');
-    $topContacts = $analytics->getTopEvents($rangeSpec, 10, $filters, 'contact');
-    $topEventTargets = $analytics->getTopEventTargets($rangeSpec, 12, $filters);
-    $goalStats = $analytics->getGoalStats($rangeSpec, $filters, true);
-    $goalSeries = $analytics->getGoalDailySeries($rangeSpec, $filters);
+    $eventSummary = $this->reportData('getEventSummary', [$rangeSpec, $filters]);
+    $eventFormSummary = $this->reportData('getEventSummary', [$rangeSpec, $filters, 'form']);
+    $eventDownloadSummary = $this->reportData('getEventSummary', [$rangeSpec, $filters, 'download']);
+    $eventContactSummary = $this->reportData('getEventSummary', [$rangeSpec, $filters, 'contact']);
+    $eventNavigationSummary = $this->reportData('getEventSummary', [$rangeSpec, $filters, 'navigation']);
+    $eventSeries = $this->reportData('getEventDailySeries', [$rangeSpec, $filters]);
+    $topEvents = $this->reportData('getTopEvents', [$rangeSpec, 12, $filters]);
+    $topDownloads = $this->reportData('getTopEvents', [$rangeSpec, 10, $filters, 'download']);
+    $topForms = $this->reportData('getTopEvents', [$rangeSpec, 10, $filters, 'form']);
+    $topContacts = $this->reportData('getTopEvents', [$rangeSpec, 10, $filters, 'contact']);
+    $topEventTargets = $this->reportData('getTopEventTargets', [$rangeSpec, 12, $filters]);
+    $goalStats = $this->reportData('getGoalStats', [$rangeSpec, $filters, true]);
+    $goalSeries = $this->reportData('getGoalDailySeries', [$rangeSpec, $filters]);
 
     $this->config->styles->add($analytics->getAssetUrl('assets/admin.css') . '?v=' . rawurlencode($analytics->getAssetVersion('assets/admin.css')));
     $wireTabs = null;
@@ -400,7 +402,7 @@ public function ___execute() {
         __('OS', __FILE__),
         __('Views', __FILE__)], $this->mapGenericRows($os));
     $techContent .= '</div>';
-    $techContent .= $this->renderBotTrafficPanel($analytics->getBotTrafficByReason($rangeSpec));
+    $techContent .= $this->renderBotTrafficPanel($this->reportData('getBotTrafficByReason', [$rangeSpec]));
     if($this->user->hasPermission('nativeanalytics-manage')) {
         $techContent .= $this->renderManageActions();
         $techContent .= $this->renderHealthPanel($health);
@@ -445,9 +447,210 @@ public function ___execute() {
     $out .= $this->renderAutoRefreshScript($rangeMeta, (int) $analytics->realtimeWindowMinutes, $pageId, $template);
     $out .= $this->renderPageSearchScript();
     if($wireTabs) $out .= $this->renderWireTabsScript($activeTab, $engagementView);
+    $out .= $this->renderDataBundleScript();
     $out .= '</div>';
+    $this->closeDataBundle($analytics);
     return $out;
 }
+
+
+    /* ------------------------------------------------------------------
+     * Dashboard data cache
+     *
+     * One page view of the dashboard needs about 45 report queries over the
+     * selected range. On a site with a lot of traffic that takes several
+     * seconds, so the results are kept as one bundle per range/filter:
+     *  - a bundle younger than the configured lifetime is used as it is;
+     *  - an older one (up to 7 days) is shown at once, labelled with its time,
+     *    and renewed by a background request, after which the page reloads;
+     *  - without a bundle, or on "Refresh now", everything is computed.
+     * Current visitors and the health panel are never cached.
+     * ------------------------------------------------------------------ */
+
+    protected $dataBundle = null;       // null = cache off
+    protected $dataBundleKey = '';
+    protected $dataBundleAt = 0;        // time the shown data was computed
+    protected $dataBundleStale = false;
+    protected $dataBundleDirty = false;
+    protected $dataBundleFresh = false; // compute everything, ignore stored values
+    protected $dataBundleRenew = false; // background renewal request
+    protected $dataBundleRanges = [];
+    protected $dataAnalytics = null;
+
+    const DATA_BUNDLE_MAX_STALE = 604800;
+
+    protected function openDataBundle(NativeAnalytics $analytics, array $rangeMeta, array $compareMeta, array $filters) {
+        $this->dataAnalytics = $analytics;
+        $this->dataBundle = null;
+        $this->dataBundleAt = 0;
+        $this->dataBundleStale = false;
+        $this->dataBundleDirty = false;
+        $this->dataBundleRanges = [
+            'R' => $rangeMeta['rangeSpec'],
+            'C' => !empty($compareMeta['enabled']) ? $compareMeta['rangeSpec'] : null,
+        ];
+        $ttl = (int) $analytics->getReportCacheSeconds();
+        if($ttl <= 0) return;
+
+        $language = $this->wire('user')->language;
+        $this->dataBundleKey = 'dash.' . md5(json_encode([
+            (string) $rangeMeta['selectedRange'], (int) $rangeMeta['rangeDays'], (string) $rangeMeta['fromDate'], (string) $rangeMeta['toDate'],
+            $filters, (string) ($compareMeta['selected'] ?? ''), $language ? (int) $language->id : 0,
+        ]));
+        $this->dataBundle = [];
+        if($this->input->get('pwna_fresh')) $this->dataBundleFresh = true;
+        if($this->dataBundleFresh) return;
+
+        $stored = $analytics->getReportCache($this->dataBundleKey);
+        $age = $stored ? time() - (int) $stored['at'] : -1;
+        if($this->dataBundleRenew) {
+            // Background renewal: compute everything, unless another request
+            // has renewed this bundle a moment ago.
+            if($stored && $age >= 0 && $age < 30) {
+                $this->dataBundle = $stored['data'];
+                $this->dataBundleAt = (int) $stored['at'];
+            } else {
+                $this->dataBundleFresh = true;
+            }
+            return;
+        }
+        if(!$stored) return;
+        // A custom range that lies in the past never changes; a rolling one does.
+        if($age < 0 || $age > self::DATA_BUNDLE_MAX_STALE) return;
+        $this->dataBundle = $stored['data'];
+        $this->dataBundleAt = (int) $stored['at'];
+        $this->dataBundleStale = $age > $ttl;
+    }
+
+    /**
+     * Result of a NativeAnalytics report method, from the bundle when possible.
+     *
+     * @param string $method
+     * @param array $args
+     * @param bool $perUser Result depends on the viewing user (edit links)
+     */
+    protected function reportData($method, array $args, $perUser = false) {
+        $analytics = $this->dataAnalytics ?: $this->modules->get('NativeAnalytics');
+        if($this->dataBundle === null) return $analytics->$method(...$args);
+        $keyArgs = [];
+        foreach($args as $arg) {
+            if(is_array($arg) && isset($arg['start_date'], $arg['end_date'])) {
+                // the same rolling range has other dates tomorrow: name it instead
+                if($arg === $this->dataBundleRanges['R']) $arg = 'R';
+                else if($this->dataBundleRanges['C'] !== null && $arg === $this->dataBundleRanges['C']) $arg = 'C';
+                else $arg = $arg['start_date'] . '>' . $arg['end_date'];
+            }
+            $keyArgs[] = $arg;
+        }
+        $key = $method . '.' . md5(json_encode($keyArgs) . ($perUser ? '|u' . (int) $this->wire('user')->id : ''));
+        if(!$this->dataBundleFresh && array_key_exists($key, $this->dataBundle)) return $this->dataBundle[$key];
+        $value = $analytics->$method(...$args);
+        $this->dataBundle[$key] = $value;
+        $this->dataBundleDirty = true;
+        return $value;
+    }
+
+    protected function closeDataBundle(NativeAnalytics $analytics) {
+        if($this->dataBundle === null || !$this->dataBundleDirty) return;
+        // Values added to an older bundle do not make the rest of it newer.
+        $at = ($this->dataBundleAt > 0 && !$this->dataBundleFresh) ? $this->dataBundleAt : time();
+        $analytics->saveReportCache($this->dataBundleKey, $this->dataBundle, $at, self::DATA_BUNDLE_MAX_STALE);
+        if(!$this->dataBundleAt || $this->dataBundleFresh) $this->dataBundleAt = $at;
+        $this->dataBundleDirty = false;
+    }
+
+    protected function renderDataBundleNote() {
+        if($this->dataBundle === null || !$this->dataAnalytics) return '';
+        $at = $this->dataBundleAt > 0 ? $this->dataBundleAt : time();
+        $when = NativeAnalytics::h($this->dataAnalytics->formatDisplayDateTime(date('Y-m-d H:i:s', $at)));
+        $out = ' <span class="pwna-note pwna-data-age"' . ($this->dataBundleStale ? ' data-pwna-stale="1"' : '') . '>· '
+            . sprintf(__('Data from %s.', __FILE__), $when);
+        if($this->dataBundleStale) {
+            $out .= ' <span class="pwna-data-age-state">' .
+                __('Updating…', __FILE__) . '</span>';
+        }
+        return $out . '</span>';
+    }
+
+    /**
+     * Renews a stale bundle in the background and then shows the new data.
+     */
+    protected function renderDataBundleScript() {
+        if($this->dataBundle === null) return '';
+        $query = $this->input->get->getArray();
+        unset($query['pwna_fresh']);
+        $cfg = [
+            'stale' => $this->dataBundleStale,
+            'url' => $this->wire('page')->url . 'refresh-data/' . ($query ? '?' . http_build_query($query) : ''),
+            't' => array_map(['\\ProcessWire\\NativeAnalytics', 'plain'], [
+                'ready' => __('Newer data is ready.', __FILE__),
+                'reload' => __('Show it', __FILE__),
+                'failed' => __('Update failed', __FILE__),
+            ]),
+        ];
+        $json = json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        if($json === false) return '';
+        $script = <<<'HTML'
+<script__PWNA_NONCE__>
+(function(){
+  var cfg = __PWNA_JSON__;
+  try {
+    // "Refresh now" must not stay in the address: a later reload would compute everything again.
+    var u = new URL(window.location.href);
+    if(u.searchParams.has('pwna_fresh')) { u.searchParams.delete('pwna_fresh'); window.history.replaceState(null, '', u.toString()); }
+  } catch(e) {}
+  if(!cfg || !cfg.stale || !window.fetch) return;
+  var touched = false;
+  ['keydown', 'input', 'change'].forEach(function(ev){ document.addEventListener(ev, function(e){
+    var t = e.target; if(t && t.closest && t.closest('.pwna-app') && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) touched = true;
+  }, true); });
+  function states(html) { document.querySelectorAll('.pwna-data-age-state').forEach(function(el){ el.innerHTML = html; }); }
+  var tries = 0;
+  function run() {
+  fetch(cfg.url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(function(r){ return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function(d){
+      if(!d || !d.ok) return Promise.reject('failed');
+      // another request is already computing: wait for it instead of starting again
+      if(d.busy) { if(++tries > 20) return Promise.reject('busy'); window.setTimeout(run, 4000); return; }
+      if(!touched) { window.location.reload(); return; }
+      states('');
+      document.querySelectorAll('.pwna-data-age-state').forEach(function(el){
+        el.appendChild(document.createTextNode(cfg.t.ready + ' '));
+        var a = document.createElement('a'); a.href = window.location.href; a.textContent = cfg.t.reload; el.appendChild(a);
+      });
+    })
+    .catch(function(){ states(''); document.querySelectorAll('.pwna-data-age-state').forEach(function(el){ el.textContent = cfg.t.failed; }); });
+  }
+  run();
+})();
+</script>
+HTML;
+        return str_replace(['__PWNA_NONCE__', '__PWNA_JSON__'], [$this->getScriptNonceAttribute(), $json], $script);
+    }
+
+    /**
+     * Background renewal of the dashboard data for the current range/filter.
+     * Computes the same datasets as the dashboard itself and stores them.
+     */
+    public function ___executeRefreshData() {
+        $analytics = $this->modules->get('NativeAnalytics');
+        if(!$analytics || (int) $analytics->getReportCacheSeconds() <= 0) $this->sendJsonResponse(['ok' => false]);
+        if(function_exists('session_write_close')) @session_write_close(); // do not block other admin requests meanwhile
+        @set_time_limit(120);
+        // One renewal at a time: a second tab waits for the first instead of doubling the load.
+        if(!$analytics->lockReportCache('refresh')) $this->sendJsonResponse(['ok' => true, 'busy' => true]);
+        $this->dataBundleRenew = true;
+        $ok = true;
+        try {
+            $this->___execute();
+        } catch(\Throwable $e) {
+            $ok = false;
+            $this->wire('log')->save('native-analytics', 'Dashboard data refresh failed: ' . $e->getMessage());
+        }
+        $analytics->unlockReportCache('refresh');
+        $this->sendJsonResponse(['ok' => $ok, 'at' => (int) $this->dataBundleAt]);
+    }
 
     public function ___executeExport() {
         /** @var NativeAnalytics $analytics */
@@ -461,7 +664,7 @@ public function ___execute() {
         if($template !== '') $filters['template'] = $template;
 
         $fp = fopen('php://temp', 'r+');
-        $this->writeCsvRow($fp, ['range', $rangeMeta['label']]);
+        $this->writeCsvRow($fp, ['range', NativeAnalytics::plain($rangeMeta['label'])]);
 
         if($exportType === 'referrers') {
             $rows = $analytics->getTopReferrers($rangeMeta['rangeSpec'], 500, $filters);
@@ -597,8 +800,8 @@ protected function buildReportData(NativeAnalytics $analytics) {
     $compareMeta = $this->getCompareMeta($analytics, $rangeMeta);
     $report = [
         'generated_at' => $analytics->formatDisplayDateTime(date('Y-m-d H:i:s')), 
-        'range_label' => $rangeMeta['label'],
-        'filters_label' => $this->buildFilterLabel($filters),
+        'range_label' => NativeAnalytics::plain($rangeMeta['label']),
+        'filters_label' => NativeAnalytics::plain($this->buildFilterLabel($filters)),
         'compare_meta' => $compareMeta,
         'summary' => $analytics->getSummary($rangeMeta['rangeSpec'], $filters),
         'quality' => $analytics->getSessionQuality($rangeMeta['rangeSpec'], $filters),
@@ -616,7 +819,7 @@ protected function buildReportData(NativeAnalytics $analytics) {
     ];
     if($compareMeta['enabled']) {
         $report['compare'] = [
-            'label' => $compareMeta['label'],
+            'label' => NativeAnalytics::plain($compareMeta['label']),
             'summary' => $analytics->getSummary($compareMeta['rangeSpec'], $filters),
             'quality' => $analytics->getSessionQuality($compareMeta['rangeSpec'], $filters),
             'summary404' => $analytics->get404Summary($compareMeta['rangeSpec']),
@@ -627,30 +830,30 @@ protected function buildReportData(NativeAnalytics $analytics) {
 
 protected function buildReportLines(array $report) {
     $lines = [];
-    $lines[] = __('NativeAnalytics report', __FILE__);
-    $lines[] = (__('Generated:', __FILE__) . ' ') . $report['generated_at'];
-    $lines[] = (__('Range:', __FILE__) . ' ') . $report['range_label'];
-    $lines[] = (__('Filters:', __FILE__) . ' ') . $report['filters_label'];
+    $lines[] = NativeAnalytics::plain(__('NativeAnalytics report', __FILE__));
+    $lines[] = (NativeAnalytics::plain(__('Generated:', __FILE__)) . ' ') . $report['generated_at'];
+    $lines[] = (NativeAnalytics::plain(__('Range:', __FILE__)) . ' ') . $report['range_label'];
+    $lines[] = (NativeAnalytics::plain(__('Filters:', __FILE__)) . ' ') . $report['filters_label'];
     $lines[] = '';
-    $lines[] = __('Summary', __FILE__);
-    $lines[] = (__('Views:', __FILE__) . ' ') . number_format((int) ($report['summary']['views'] ?? 0));
-    $lines[] = (__('Unique visitors:', __FILE__) . ' ') . number_format((int) ($report['summary']['uniques'] ?? 0));
-    $lines[] = (__('Sessions:', __FILE__) . ' ') . number_format((int) ($report['summary']['sessions'] ?? 0));
-    $lines[] = (__('Avg pages / session:', __FILE__) . ' ') . number_format((float) ($report['quality']['avg_pages_per_session'] ?? 0), 2);
-    $lines[] = (__('Single-page rate:', __FILE__) . ' ') . number_format((float) ($report['quality']['single_page_rate'] ?? 0), 1) . '%';
+    $lines[] = NativeAnalytics::plain(__('Summary', __FILE__));
+    $lines[] = (NativeAnalytics::plain(__('Views:', __FILE__)) . ' ') . number_format((int) ($report['summary']['views'] ?? 0));
+    $lines[] = (NativeAnalytics::plain(__('Unique visitors:', __FILE__)) . ' ') . number_format((int) ($report['summary']['uniques'] ?? 0));
+    $lines[] = (NativeAnalytics::plain(__('Sessions:', __FILE__)) . ' ') . number_format((int) ($report['summary']['sessions'] ?? 0));
+    $lines[] = (NativeAnalytics::plain(__('Avg pages / session:', __FILE__)) . ' ') . number_format((float) ($report['quality']['avg_pages_per_session'] ?? 0), 2);
+    $lines[] = (NativeAnalytics::plain(__('Single-page rate:', __FILE__)) . ' ') . number_format((float) ($report['quality']['single_page_rate'] ?? 0), 1) . '%';
     $lines[] = '404 hits: ' . number_format((int) ($report['summary404']['views'] ?? 0));
-    $lines[] = (__('Tracked actions:', __FILE__) . ' ') . number_format((int) ($report['event_summary']['events'] ?? 0));
-    $lines[] = (__('Action sessions:', __FILE__) . ' ') . number_format((int) ($report['event_summary']['sessions'] ?? 0));
+    $lines[] = (NativeAnalytics::plain(__('Tracked actions:', __FILE__)) . ' ') . number_format((int) ($report['event_summary']['events'] ?? 0));
+    $lines[] = (NativeAnalytics::plain(__('Action sessions:', __FILE__)) . ' ') . number_format((int) ($report['event_summary']['sessions'] ?? 0));
     $lines[] = '';
 
     if(!empty($report['compare'])) {
-        $lines[] = __('Comparison', __FILE__);
-        $lines[] = (__('Compared against:', __FILE__) . ' ') . (string) ($report['compare']['label'] ?? '');
-        $lines[] = (__('Views:', __FILE__) . ' ') . number_format((int) ($report['compare']['summary']['views'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary']['views'] ?? 0), (float) ($report['compare']['summary']['views'] ?? 0)) . ')';
-        $lines[] = (__('Unique visitors:', __FILE__) . ' ') . number_format((int) ($report['compare']['summary']['uniques'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary']['uniques'] ?? 0), (float) ($report['compare']['summary']['uniques'] ?? 0)) . ')';
-        $lines[] = (__('Sessions:', __FILE__) . ' ') . number_format((int) ($report['compare']['summary']['sessions'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary']['sessions'] ?? 0), (float) ($report['compare']['summary']['sessions'] ?? 0)) . ')';
-        $lines[] = (__('Avg pages / session:', __FILE__) . ' ') . number_format((float) ($report['compare']['quality']['avg_pages_per_session'] ?? 0), 2) . ' (' . $this->formatDeltaText((float) ($report['quality']['avg_pages_per_session'] ?? 0), (float) ($report['compare']['quality']['avg_pages_per_session'] ?? 0), 1) . ')';
-        $lines[] = (__('Single-page rate:', __FILE__) . ' ') . number_format((float) ($report['compare']['quality']['single_page_rate'] ?? 0), 1) . '% (' . $this->formatDeltaText((float) ($report['quality']['single_page_rate'] ?? 0), (float) ($report['compare']['quality']['single_page_rate'] ?? 0), 1) . ')';
+        $lines[] = NativeAnalytics::plain(__('Comparison', __FILE__));
+        $lines[] = (NativeAnalytics::plain(__('Compared against:', __FILE__)) . ' ') . (string) ($report['compare']['label'] ?? '');
+        $lines[] = (NativeAnalytics::plain(__('Views:', __FILE__)) . ' ') . number_format((int) ($report['compare']['summary']['views'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary']['views'] ?? 0), (float) ($report['compare']['summary']['views'] ?? 0)) . ')';
+        $lines[] = (NativeAnalytics::plain(__('Unique visitors:', __FILE__)) . ' ') . number_format((int) ($report['compare']['summary']['uniques'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary']['uniques'] ?? 0), (float) ($report['compare']['summary']['uniques'] ?? 0)) . ')';
+        $lines[] = (NativeAnalytics::plain(__('Sessions:', __FILE__)) . ' ') . number_format((int) ($report['compare']['summary']['sessions'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary']['sessions'] ?? 0), (float) ($report['compare']['summary']['sessions'] ?? 0)) . ')';
+        $lines[] = (NativeAnalytics::plain(__('Avg pages / session:', __FILE__)) . ' ') . number_format((float) ($report['compare']['quality']['avg_pages_per_session'] ?? 0), 2) . ' (' . $this->formatDeltaText((float) ($report['quality']['avg_pages_per_session'] ?? 0), (float) ($report['compare']['quality']['avg_pages_per_session'] ?? 0), 1) . ')';
+        $lines[] = (NativeAnalytics::plain(__('Single-page rate:', __FILE__)) . ' ') . number_format((float) ($report['compare']['quality']['single_page_rate'] ?? 0), 1) . '% (' . $this->formatDeltaText((float) ($report['quality']['single_page_rate'] ?? 0), (float) ($report['compare']['quality']['single_page_rate'] ?? 0), 1) . ')';
         $lines[] = '404 hits: ' . number_format((int) ($report['compare']['summary404']['views'] ?? 0)) . ' (' . $this->formatDeltaText((float) ($report['summary404']['views'] ?? 0), (float) ($report['compare']['summary404']['views'] ?? 0)) . ')';
         $lines[] = '';
     }
@@ -671,7 +874,7 @@ protected function buildReportLines(array $report) {
         [$rows, $type] = $bundle;
         $lines[] = $title;
         if(!$rows) {
-            $lines[] = __('No data.', __FILE__);
+            $lines[] = NativeAnalytics::plain(__('No data.', __FILE__));
             $lines[] = '';
             continue;
         }
@@ -689,29 +892,29 @@ protected function buildReportLines(array $report) {
     protected function formatReportRow(array $row, $type, $index) {
         if($type === 'page') {
             $label = trim(strip_tags((string) (($row['page_title'] ?? '') ?: ($row['path'] ?? ''))));
-            return $index . '. ' . $label . ' | ' . (string) ($row['path'] ?? '/') . (' ' . __('| views', __FILE__) . ' ') . (int) ($row['views'] ?? 0) . ', uniques ' . (int) ($row['uniques'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
+            return $index . '. ' . $label . ' | ' . (string) ($row['path'] ?? '/') . (' ' . NativeAnalytics::plain(__('| views', __FILE__)) . ' ') . (int) ($row['views'] ?? 0) . ', uniques ' . (int) ($row['uniques'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
         }
         if($type === 'session_page') {
             $label = trim(strip_tags((string) (($row['page_title'] ?? '') ?: ($row['path'] ?? ''))));
-            return $index . '. ' . $label . ' | ' . (string) ($row['path'] ?? '/') . (' ' . __('| sessions', __FILE__) . ' ') . (int) ($row['sessions'] ?? 0);
+            return $index . '. ' . $label . ' | ' . (string) ($row['path'] ?? '/') . (' ' . NativeAnalytics::plain(__('| sessions', __FILE__)) . ' ') . (int) ($row['sessions'] ?? 0);
         }
         if($type === 'referrer') {
-            return $index . '. ' . (string) ($row['referrer_host'] ?? '—') . (' ' . __('| views', __FILE__) . ' ') . (int) ($row['views'] ?? 0);
+            return $index . '. ' . (string) ($row['referrer_host'] ?? '—') . (' ' . NativeAnalytics::plain(__('| views', __FILE__)) . ' ') . (int) ($row['views'] ?? 0);
         }
         if($type === 'search') {
-            return $index . '. ' . (string) ($row['search_term'] ?? '—') . (' ' . __('| views', __FILE__) . ' ') . (int) ($row['views'] ?? 0);
+            return $index . '. ' . (string) ($row['search_term'] ?? '—') . (' ' . NativeAnalytics::plain(__('| views', __FILE__)) . ' ') . (int) ($row['views'] ?? 0);
         }
         if($type === 'campaign') {
-            return $index . '. ' . (string) ($row['label'] ?? '—') . (' ' . __('| views', __FILE__) . ' ') . (int) ($row['views'] ?? 0) . ', uniques ' . (int) ($row['uniques'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
+            return $index . '. ' . (string) ($row['label'] ?? '—') . (' ' . NativeAnalytics::plain(__('| views', __FILE__)) . ' ') . (int) ($row['views'] ?? 0) . ', uniques ' . (int) ($row['uniques'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
         }
         if($type === '404') {
-            return $index . '. ' . (string) ($row['path'] ?? '—') . (' ' . __('| hits', __FILE__) . ' ') . (int) ($row['views'] ?? 0) . ', uniques ' . (int) ($row['uniques'] ?? 0);
+            return $index . '. ' . (string) ($row['path'] ?? '—') . (' ' . NativeAnalytics::plain(__('| hits', __FILE__)) . ' ') . (int) ($row['views'] ?? 0) . ', uniques ' . (int) ($row['uniques'] ?? 0);
         }
         if($type === 'event') {
-            return $index . '. ' . (string) ($row['event_group'] ?? 'custom') . ' / ' . (string) ($row['event_name'] ?? 'event') . ' | ' . (string) ($row['event_label'] ?? '') . (' ' . __('| events', __FILE__) . ' ') . (int) ($row['events'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
+            return $index . '. ' . (string) ($row['event_group'] ?? 'custom') . ' / ' . (string) ($row['event_name'] ?? 'event') . ' | ' . (string) ($row['event_label'] ?? '') . (' ' . NativeAnalytics::plain(__('| events', __FILE__)) . ' ') . (int) ($row['events'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
         }
         if($type === 'event_target') {
-            return $index . '. ' . (string) ($row['event_target'] ?? '—') . ' | ' . (string) ($row['event_group'] ?? '') . (' ' . __('| events', __FILE__) . ' ') . (int) ($row['events'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
+            return $index . '. ' . (string) ($row['event_target'] ?? '—') . ' | ' . (string) ($row['event_group'] ?? '') . (' ' . NativeAnalytics::plain(__('| events', __FILE__)) . ' ') . (int) ($row['events'] ?? 0) . ', sessions ' . (int) ($row['sessions'] ?? 0);
         }
         return $index . '. ' . json_encode($row);
     }
@@ -892,6 +1095,7 @@ startxref
             $analytics->resetAnalyticsData();
             $this->warning(__('All analytics data has been reset.', __FILE__));
         }
+        $analytics->clearReportCache();
         // Post/Redirect/Get: a browser refresh must not repeat the action
         // (reset, purge, delete goal, block IP). Notices survive the redirect.
         $this->session->redirect($this->input->url(true));
@@ -933,12 +1137,12 @@ protected function renderBrandHeader(NativeAnalytics $analytics) {
     $out .= '<div class="pwna-brand-title">';
     $out .= '<i class="fa fa-bar-chart pwna-brand-icon" aria-hidden="true"></i>';
     $out .= ('<span>' . __('NativeAnalytics', __FILE__) . '</span>');
-    $out .= '<span class="pwna-brand-version">' . $this->sanitizer->entities($version) . '</span>';
-    $out .= '<a class="pwna-donate-btn pwna-sponsor-btn" href="' . $this->sanitizer->entities($sponsorUrl) . ('" target="_blank" rel="noopener noreferrer" title="Support NativeAnalytics development on GitHub Sponsors"><span aria-hidden="true">&#9829;</span> ' . __('Sponsor', __FILE__) . '</a>');
+    $out .= '<span class="pwna-brand-version">' . NativeAnalytics::h($version) . '</span>';
+    $out .= '<a class="pwna-donate-btn pwna-sponsor-btn" href="' . NativeAnalytics::h($sponsorUrl) . ('" target="_blank" rel="noopener noreferrer" title="Support NativeAnalytics development on GitHub Sponsors"><span aria-hidden="true">&#9829;</span> ' . __('Sponsor', __FILE__) . '</a>');
     $out .= '</div>';
     if($canManageModules) {
         $out .= '<div class="pwna-brand-actions">';
-        $out .= '<a class="pwna-settings-btn" href="' . $this->sanitizer->entities($settingsUrl) . ('" title="Open NativeAnalytics module settings"><i class="fa fa-cog" aria-hidden="true"></i><span>' . __('Module settings', __FILE__) . '</span></a>');
+        $out .= '<a class="pwna-settings-btn" href="' . NativeAnalytics::h($settingsUrl) . ('" title="Open NativeAnalytics module settings"><i class="fa fa-cog" aria-hidden="true"></i><span>' . __('Module settings', __FILE__) . '</span></a>');
         $out .= '</div>';
     }
     $out .= '</section>';
@@ -958,7 +1162,7 @@ protected function renderInlineCssFallback() {
 
     protected function renderHealthPanel(array $health) {
         $rows = [
-            [ __('Module folder', __FILE__), $this->sanitizer->entities((string) ($health['module_dir'] ?? ''))],
+            [ __('Module folder', __FILE__), NativeAnalytics::h((string) ($health['module_dir'] ?? ''))],
             [ __('Raw hits rows', __FILE__), '<span id="pwna-health-hits">' . number_format((int) ($health['hits_count'] ?? 0)) . '</span>'],
             [ __('Realtime sessions rows', __FILE__), '<span id="pwna-health-sessions">' . number_format((int) ($health['sessions_count'] ?? 0)) . '</span>'],
             [ __('Daily aggregate rows', __FILE__), '<span id="pwna-health-daily">' . number_format((int) ($health['daily_count'] ?? 0)) . '</span>'],
@@ -966,9 +1170,9 @@ protected function renderInlineCssFallback() {
             [ __('Event aggregate rows', __FILE__), number_format((int) ($health['event_daily_count'] ?? 0))],
             [ __('Configured goals', __FILE__), number_format((int) ($health['goals_count'] ?? 0))],
             [ __('Goal aggregate rows', __FILE__), number_format((int) ($health['goal_daily_count'] ?? 0))],
-            [ __('Last raw hit', __FILE__), '<span id="pwna-health-last-hit">' . $this->sanitizer->entities((string) ($health['last_hit_at'] ?? '—')) . '</span>'],
-            [ __('Last realtime session', __FILE__), '<span id="pwna-health-last-session">' . $this->sanitizer->entities((string) ($health['last_session_at'] ?? '—')) . '</span>'],
-            [ __('Last tracked event', __FILE__), '<span id="pwna-health-last-event">' . $this->sanitizer->entities((string) ($health['last_event_at'] ?? '—')) . '</span>'],
+            [ __('Last raw hit', __FILE__), '<span id="pwna-health-last-hit">' . NativeAnalytics::h((string) ($health['last_hit_at'] ?? '—')) . '</span>'],
+            [ __('Last realtime session', __FILE__), '<span id="pwna-health-last-session">' . NativeAnalytics::h((string) ($health['last_session_at'] ?? '—')) . '</span>'],
+            [ __('Last tracked event', __FILE__), '<span id="pwna-health-last-event">' . NativeAnalytics::h((string) ($health['last_event_at'] ?? '—')) . '</span>'],
         ];
         return $this->renderSimpleTable(__('Diagnostics', __FILE__), [
             __('Check', __FILE__),
@@ -993,59 +1197,59 @@ protected function renderToolbar(array $rangeMeta, $pageId, $template, array $te
     $out = '<form class="pwna-toolbar pwna-panel pwna-toolbar-panel" method="get">';
     $out .= $this->renderHelpIcon(__('The From and To fields override the quick range dropdown for the main analytics view.', __FILE__),
         __('Overview filters help', __FILE__), 'pwna-help-tip-corner pwna-help-tip-panel-corner');
-    $out .= '<input type="hidden" name="tab" value="' . $this->sanitizer->entities($activeTab) . '">';
+    $out .= '<input type="hidden" name="tab" value="' . NativeAnalytics::h($activeTab) . '">';
     if($activeTab === 'engagement') {
-        $out .= '<input type="hidden" name="engage_view" value="' . $this->sanitizer->entities($engagementView) . '" data-pwna-engage-input="1">';
+        $out .= '<input type="hidden" name="engage_view" value="' . NativeAnalytics::h($engagementView) . '" data-pwna-engage-input="1">';
     }
     $out .= '<div class="pwna-toolbar-main">';
     $out .= '<div class="pwna-toolbar-left">';
     $out .= ('<label>' . __('Quick range', __FILE__) . ' <select name="range">');
     foreach($this->getRangeOptions() as $value => $label) {
-        $out .= '<option value="' . $this->sanitizer->entities($value) . '"' . ($rangeMeta['selectedRange'] === $value ? ' selected' : '') . '>' . $this->sanitizer->entities($label) . '</option>';
+        $out .= '<option value="' . NativeAnalytics::h($value) . '"' . ($rangeMeta['selectedRange'] === $value ? ' selected' : '') . '>' . NativeAnalytics::h($label) . '</option>';
     }
     $out .= '</select></label>';
-    $out .= ('<label>' . __('From', __FILE__) . ' <input type="date" name="from_date" value="') . $this->sanitizer->entities($rangeMeta['fromDate']) . '"></label>';
-    $out .= ('<label>' . __('To', __FILE__) . ' <input type="date" name="to_date" value="') . $this->sanitizer->entities($rangeMeta['toDate']) . '"></label>';
+    $out .= ('<label>' . __('From', __FILE__) . ' <input type="date" name="from_date" value="') . NativeAnalytics::h($rangeMeta['fromDate']) . '"></label>';
+    $out .= ('<label>' . __('To', __FILE__) . ' <input type="date" name="to_date" value="') . NativeAnalytics::h($rangeMeta['toDate']) . '"></label>';
     $out .= ('<label>' . __('Page ID', __FILE__) . ' <input type="number" min="1" name="page_id" value="') . ($pageId > 0 ? (int) $pageId : '') . '"></label>';
     $out .= ('<label class="pwna-pagefinder-label">' . __('Find page', __FILE__) . ' <input type="search" class="pwna-pagefinder" data-pwna-page-search="./page-search/" data-pwna-page-target="page_id" placeholder="Title, path or ID" autocomplete="off"></label>');
     $out .= ('<label>' . __('Template', __FILE__) . ' <select name="template"><option value="">' .
         __('All templates', __FILE__) . '</option>');
     foreach($templates as $row) {
         $value = $row['label'];
-        $out .= '<option value="' . $this->sanitizer->entities($value) . '"' . ($template === $value ? ' selected' : '') . '>' . $this->sanitizer->entities($value) . ' (' . (int) $row['views'] . ')</option>';
+        $out .= '<option value="' . NativeAnalytics::h($value) . '"' . ($template === $value ? ' selected' : '') . '>' . NativeAnalytics::h($value) . ' (' . (int) $row['views'] . ')</option>';
     }
     $out .= '</select></label>';
     $out .= ('<button class="ui-button" type="submit">' . __('Apply', __FILE__) . '</button></div>');
     $out .= '<div class="pwna-toolbar-right"><div class="pwna-export-actions">';
-    $out .= ('<button class="pwna-secondary-btn pwna-refresh-btn" type="submit">' . __('Refresh now', __FILE__) . '</button>');
+    $out .= ('<button class="pwna-secondary-btn pwna-refresh-btn" type="submit" name="pwna_fresh" value="1">' . __('Refresh now', __FILE__) . '</button>');
     $ddId = 'pwna-export-dd-' . $this->sanitizer->name($activeTab);
     $menuId = $ddId . '-menu';
     $out .= '<div class="pwna-export-dropdown" id="' . $ddId . '">';
     $out .= '<button type="button" class="pwna-secondary-btn pwna-export-dropdown-btn" aria-haspopup="true" aria-expanded="false" aria-controls="' . $menuId . ('">' . __('Export', __FILE__) . '</button>');
     $out .= '<div class="pwna-export-dropdown-menu" id="' . $menuId . '" role="menu">';
     $out .= ('<span class="pwna-export-dropdown-label">' . __('Full report', __FILE__) . '</span>');
-    $out .= '<a href="' . $this->sanitizer->entities($pdfUrl) . ('" role="menuitem">' . __('Export PDF (all data)', __FILE__) . '</a>');
-    $out .= '<a href="' . $this->sanitizer->entities($docxUrl) . ('" role="menuitem">' . __('Export DOCX (all data)', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($pdfUrl) . ('" role="menuitem">' . __('Export PDF (all data)', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($docxUrl) . ('" role="menuitem">' . __('Export DOCX (all data)', __FILE__) . '</a>');
     $out .= '<div class="pwna-export-dropdown-divider"></div>';
     $out .= ('<span class="pwna-export-dropdown-label">' . __('CSV by section', __FILE__) . '</span>');
-    $out .= '<a href="' . $this->sanitizer->entities($csvUrl) . ('" role="menuitem">' . __('Pages CSV', __FILE__) . '</a>');
-    $out .= '<a href="' . $this->sanitizer->entities($csvUrl . '&export_type=referrers') . ('" role="menuitem">' . __('Referrers CSV', __FILE__) . '</a>');
-    $out .= '<a href="' . $this->sanitizer->entities($csvUrl . '&export_type=404s') . ('" role="menuitem">' . __('404 pages CSV', __FILE__) . '</a>');
-    $out .= '<a href="' . $this->sanitizer->entities($csvUrl . '&export_type=events') . ('" role="menuitem">' . __('Events CSV', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($csvUrl) . ('" role="menuitem">' . __('Pages CSV', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($csvUrl . '&export_type=referrers') . ('" role="menuitem">' . __('Referrers CSV', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($csvUrl . '&export_type=404s') . ('" role="menuitem">' . __('404 pages CSV', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($csvUrl . '&export_type=events') . ('" role="menuitem">' . __('Events CSV', __FILE__) . '</a>');
     $out .= '</div></div>';
     $out .= '</div></div>';
     $out .= '</div>';
     $out .= '<div class="pwna-toolbar-meta">';
-    $rangeNote = sprintf(__('Range: %s', __FILE__), $this->sanitizer->entities($rangeMeta['label']));
+    $rangeNote = sprintf(__('Range: %s', __FILE__), NativeAnalytics::h($rangeMeta['label']));
     try {
         $analytics = $this->modules->get('NativeAnalytics');
         $boundary = $analytics ? (string) $analytics->getAggregateBoundaryDay() : '';
         if($boundary !== '' && !empty($rangeMeta['rangeSpec']) && $analytics->rangeUsesAggregates($rangeMeta['rangeSpec'])) {
-            $rangeNote .= ' · ' . sprintf(__('Days up to %s are older than the raw data retention and come from daily aggregates (visitors and sessions are added up per day). Landing/exit pages, session quality, campaigns and 404 paths cover the newer days only; so do reports filtered by page or template in Sources and System.', __FILE__), $this->sanitizer->entities($analytics->formatDisplayDate($boundary)));
+            $rangeNote .= ' · ' . sprintf(__('Days up to %s are older than the raw data retention and come from daily aggregates (visitors and sessions are added up per day). Landing/exit pages, session quality, campaigns and 404 paths cover the newer days only; so do reports filtered by page or template in Sources and System.', __FILE__), NativeAnalytics::h($analytics->formatDisplayDate($boundary)));
         }
     } catch(\Throwable $e) {
     }
-    $out .= '<div class="pwna-toolbar-status"><span class="pwna-note">' . $rangeNote . '</span></div>';
+    $out .= '<div class="pwna-toolbar-status"><span class="pwna-note">' . $rangeNote . '</span>' . $this->renderDataBundleNote() . '</div>';
     $out .= '</div>';
     $out .= '</form>';
     return $out;
@@ -1069,16 +1273,16 @@ protected function renderCompareToolbar(array $rangeMeta, array $compareMeta, $p
     $out .= $this->renderHelpIcon(__('Quick compare buttons apply ready-made period pairs. Use From and To only when you want a custom main period, then choose how it should be compared.', __FILE__),
         __('Compare help', __FILE__), 'pwna-help-tip-corner pwna-help-tip-panel-corner');
     $out .= '<input type="hidden" name="tab" value="compare">';
-    $out .= '<input type="hidden" name="range" value="' . $this->sanitizer->entities($rangeMeta['selectedRange']) . '">';
+    $out .= '<input type="hidden" name="range" value="' . NativeAnalytics::h($rangeMeta['selectedRange']) . '">';
     $out .= '<div class="pwna-toolbar-main">';
     $out .= '<div class="pwna-toolbar-left">';
-    $out .= ('<label>' . __('From', __FILE__) . ' <input type="date" name="from_date" value="') . $this->sanitizer->entities($rangeMeta['fromDate']) . '"></label>';
-    $out .= ('<label>' . __('To', __FILE__) . ' <input type="date" name="to_date" value="') . $this->sanitizer->entities($rangeMeta['toDate']) . '"></label>';
+    $out .= ('<label>' . __('From', __FILE__) . ' <input type="date" name="from_date" value="') . NativeAnalytics::h($rangeMeta['fromDate']) . '"></label>';
+    $out .= ('<label>' . __('To', __FILE__) . ' <input type="date" name="to_date" value="') . NativeAnalytics::h($rangeMeta['toDate']) . '"></label>';
     $out .= ('<label>' . __('Compare against', __FILE__) . ' <select name="compare">');
     foreach(['previous_period' => __('Previous period', __FILE__), 'previous_year' =>
         __('Same period last year', __FILE__), 'none' =>
         __('No comparison', __FILE__)] as $value => $label) {
-        $out .= '<option value="' . $this->sanitizer->entities($value) . '"' . ($compareMeta['selected'] === $value ? ' selected' : '') . '>' . $this->sanitizer->entities($label) . '</option>';
+        $out .= '<option value="' . NativeAnalytics::h($value) . '"' . ($compareMeta['selected'] === $value ? ' selected' : '') . '>' . NativeAnalytics::h($label) . '</option>';
     }
     $out .= '</select></label>';
     $out .= ('<label>' . __('Page ID', __FILE__) . ' <input type="number" min="1" name="page_id" value="') . ($pageId > 0 ? (int) $pageId : '') . '"></label>';
@@ -1087,29 +1291,29 @@ protected function renderCompareToolbar(array $rangeMeta, array $compareMeta, $p
         __('All templates', __FILE__) . '</option>');
     foreach($templates as $row) {
         $value = $row['label'];
-        $out .= '<option value="' . $this->sanitizer->entities($value) . '"' . ($template === $value ? ' selected' : '') . '>' . $this->sanitizer->entities($value) . ' (' . (int) $row['views'] . ')</option>';
+        $out .= '<option value="' . NativeAnalytics::h($value) . '"' . ($template === $value ? ' selected' : '') . '>' . NativeAnalytics::h($value) . ' (' . (int) $row['views'] . ')</option>';
     }
     $out .= '</select></label>';
     $out .= ('<button class="ui-button" type="submit">' . __('Apply comparison', __FILE__) . '</button></div>');
     $out .= '<div class="pwna-toolbar-right"><div class="pwna-export-actions">';
-    $out .= ('<button class="pwna-secondary-btn pwna-refresh-btn" type="submit">' . __('Refresh now', __FILE__) . '</button>');
+    $out .= ('<button class="pwna-secondary-btn pwna-refresh-btn" type="submit" name="pwna_fresh" value="1">' . __('Refresh now', __FILE__) . '</button>');
     $out .= '<div class="pwna-export-dropdown" id="pwna-export-dd-compare">';
     $out .= ('<button type="button" class="pwna-secondary-btn pwna-export-dropdown-btn" aria-haspopup="true" aria-expanded="false" aria-controls="pwna-export-dd-compare-menu">' . __('Export', __FILE__) . '</button>');
     $out .= '<div class="pwna-export-dropdown-menu" id="pwna-export-dd-compare-menu" role="menu">';
     $out .= ('<span class="pwna-export-dropdown-label">' . __('Full report', __FILE__) . '</span>');
-    $out .= '<a href="' . $this->sanitizer->entities($pdfUrl) . ('" role="menuitem">' . __('Export PDF (all data)', __FILE__) . '</a>');
-    $out .= '<a href="' . $this->sanitizer->entities($docxUrl) . ('" role="menuitem">' . __('Export DOCX (all data)', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($pdfUrl) . ('" role="menuitem">' . __('Export PDF (all data)', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($docxUrl) . ('" role="menuitem">' . __('Export DOCX (all data)', __FILE__) . '</a>');
     $out .= '<div class="pwna-export-dropdown-divider"></div>';
     $out .= ('<span class="pwna-export-dropdown-label">' . __('CSV by section', __FILE__) . '</span>');
-    $out .= '<a href="' . $this->sanitizer->entities($csvUrl) . ('" role="menuitem">' . __('Pages CSV', __FILE__) . '</a>');
+    $out .= '<a href="' . NativeAnalytics::h($csvUrl) . ('" role="menuitem">' . __('Pages CSV', __FILE__) . '</a>');
     $out .= '</div></div>';
     $out .= '</div></div>';
     $out .= '</div>';
     $out .= '<div class="pwna-toolbar-meta">';
     $out .= '<div class="pwna-toolbar-status">';
-    $out .= ('<span class="pwna-note">' . __('Selected period:', __FILE__) . ' ') . $this->sanitizer->entities($rangeMeta['label']) . '</span>';
+    $out .= ('<span class="pwna-note">' . __('Selected period:', __FILE__) . ' ') . NativeAnalytics::h($rangeMeta['label']) . '</span>';
     if($compareMeta['enabled']) {
-        $out .= ('<span class="pwna-note">' . __('Compared with:', __FILE__) . ' ') . $this->sanitizer->entities($compareMeta['label']) . '</span>';
+        $out .= ('<span class="pwna-note">' . __('Compared with:', __FILE__) . ' ') . NativeAnalytics::h($compareMeta['label']) . '</span>';
     }
     $out .= '</div>';
     $out .= '<div class="pwna-export-actions">';
@@ -1117,7 +1321,7 @@ protected function renderCompareToolbar(array $rangeMeta, array $compareMeta, $p
     $out .= '<div class="pwna-quick-links">';
     $out .= ('<span class="pwna-quick-links-label">' . __('Quick compare', __FILE__) . '</span>');
     foreach($this->getCompareQuickPresets($pageId, $template) as $preset) {
-        $out .= '<a class="ui-button pwna-quick-link" href="./?' . $this->sanitizer->entities(http_build_query($preset['params'])) . '">' . $this->sanitizer->entities($preset['label']) . '</a>';
+        $out .= '<a class="ui-button pwna-quick-link" href="./?' . NativeAnalytics::h(http_build_query($preset['params'])) . '">' . NativeAnalytics::h($preset['label']) . '</a>';
     }
     $out .= '</div>';
     $out .= '</div>';
@@ -1201,7 +1405,7 @@ protected function getEngagementView() {
 
 protected function renderWireTab($id, $title, $content, $isActive = false, $extraClass = '') {
     $classes = trim('WireTab pwna-wiretab ' . (string) $extraClass . ($isActive ? ' pwna-wiretab-initial' : ''));
-    return '<div class="' . $this->sanitizer->entities($classes) . '" id="' . $this->sanitizer->entities($id) . '" title="' . $this->sanitizer->entities($title) . '">' . $content . '</div>';
+    return '<div class="' . NativeAnalytics::h($classes) . '" id="' . NativeAnalytics::h($id) . '" title="' . NativeAnalytics::h($title) . '">' . $content . '</div>';
 }
 
 protected function renderWireTabsScript($activeTab, $engagementView) {
@@ -1210,7 +1414,7 @@ protected function renderWireTabsScript($activeTab, $engagementView) {
         'initialSlug' => in_array($activeTab, array_keys($labels), true) ? $activeTab : 'overview',
         'hasExplicitMainTab' => $this->input->get('tab') ? true : false,
         'storageKey' => 'pwna:main-tab',
-        'labels' => $labels,
+        'labels' => array_map(['\\ProcessWire\\NativeAnalytics', 'plain'], $labels),
     ];
     $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     if($json === false) $json = '{}';
@@ -1405,7 +1609,7 @@ protected function renderEngagementSubnav($activeView) {
     foreach($items as $key => $label) {
         $class = 'pwna-subtab' . ($activeView === $key ? ' is-active' : '');
         $pressed = $activeView === $key ? 'true' : 'false';
-        $out .= '<button type="button" class="' . $class . '" data-pwna-engage-switch="' . $this->sanitizer->entities($key) . '" aria-pressed="' . $pressed . '">' . $this->sanitizer->entities($label) . '</button>';
+        $out .= '<button type="button" class="' . $class . '" data-pwna-engage-switch="' . NativeAnalytics::h($key) . '" aria-pressed="' . $pressed . '">' . NativeAnalytics::h($label) . '</button>';
     }
     $out .= '</nav></div>';
     return $out;
@@ -1477,7 +1681,7 @@ protected function renderTabNav($activeTab, array $rangeMeta, $pageId, $template
         if($key === 'compare') $params['compare'] = $selectedCompare;
         if($key === 'engagement') $params['engage_view'] = $this->getEngagementView();
         $liClass = $activeTab === $key ? ' class="uk-active"' : '';
-        $out .= '<li' . $liClass . '><a href="?' . http_build_query($params) . '">' . $this->sanitizer->entities($label) . '</a></li>';
+        $out .= '<li' . $liClass . '><a href="?' . http_build_query($params) . '">' . NativeAnalytics::h($label) . '</a></li>';
     }
     $out .= '</ul>';
     return $out;
@@ -1615,7 +1819,7 @@ protected function renderGoalCards(array $goals) {
     ];
     $out = '<div class="pwna-cards pwna-goal-cards">';
     foreach($cards as $card) {
-        $out .= '<div class="pwna-card pwna-goal-card"><div class="pwna-card-label">' . $this->sanitizer->entities($card[0]) . '</div><div class="pwna-card-value">' . $this->sanitizer->entities((string) $card[1]) . '</div><div class="pwna-card-sub">' . $this->sanitizer->entities($card[2]) . '</div></div>';
+        $out .= '<div class="pwna-card pwna-goal-card"><div class="pwna-card-label">' . NativeAnalytics::h($card[0]) . '</div><div class="pwna-card-value">' . NativeAnalytics::h((string) $card[1]) . '</div><div class="pwna-card-sub">' . NativeAnalytics::h($card[2]) . '</div></div>';
     }
     $out .= '</div>';
     return $out;
@@ -1666,13 +1870,13 @@ protected function mapGoalRows(array $goals) {
         $type = (string) ($goal['goal_type'] ?? 'event') === 'page' ? 'Page/path' : __('Event', __FILE__);
         $rate = number_format((float) ($goal['conversion_rate'] ?? 0), 2) . (__('% of', __FILE__) . ' ') . (string) ($goal['conversion_base_label'] ?? 'sessions');
         $rows[] = [
-            $this->sanitizer->entities($title),
+            NativeAnalytics::h($title),
             '<span class="pwna-break">' . $this->describeGoalRule($goal) . '</span>',
-            $this->sanitizer->entities($type),
+            NativeAnalytics::h($type),
             number_format((int) ($goal['conversions'] ?? 0)),
             number_format((int) ($goal['uniques'] ?? 0)),
             number_format((int) ($goal['sessions'] ?? 0)),
-            $this->sanitizer->entities($rate),
+            NativeAnalytics::h($rate),
         ];
     }
     if(!$rows) $rows[] = [ __('No goals configured yet.', __FILE__), '', '', '', '', '', ''];
@@ -1682,14 +1886,14 @@ protected function mapGoalRows(array $goals) {
 protected function describeGoalRule(array $goal) {
     if((string) ($goal['goal_type'] ?? 'event') === 'page') {
         $path = (string) ($goal['path_contains'] ?? '');
-        return $path !== '' ? (__('Path contains', __FILE__) . ' <code>') . $this->sanitizer->entities($path) . '</code>' : ('<span class="pwna-muted">' .
+        return $path !== '' ? (__('Path contains', __FILE__) . ' <code>') . NativeAnalytics::h($path) . '</code>' : ('<span class="pwna-muted">' .
             __('No page/path rule yet', __FILE__) . '</span>');
     }
     $parts = [];
-    if((string) ($goal['event_group'] ?? '') !== '') $parts[] = (__('Group =', __FILE__) . ' <code>') . $this->sanitizer->entities((string) $goal['event_group']) . '</code>';
-    if((string) ($goal['event_name'] ?? '') !== '') $parts[] = (__('Event =', __FILE__) . ' <code>') . $this->sanitizer->entities((string) $goal['event_name']) . '</code>';
-    if((string) ($goal['event_label_contains'] ?? '') !== '') $parts[] = (__('Label contains', __FILE__) . ' <code>') . $this->sanitizer->entities((string) $goal['event_label_contains']) . '</code>';
-    if((string) ($goal['event_target_contains'] ?? '') !== '') $parts[] = (__('Target contains', __FILE__) . ' <code>') . $this->sanitizer->entities((string) $goal['event_target_contains']) . '</code>';
+    if((string) ($goal['event_group'] ?? '') !== '') $parts[] = (__('Group =', __FILE__) . ' <code>') . NativeAnalytics::h((string) $goal['event_group']) . '</code>';
+    if((string) ($goal['event_name'] ?? '') !== '') $parts[] = (__('Event =', __FILE__) . ' <code>') . NativeAnalytics::h((string) $goal['event_name']) . '</code>';
+    if((string) ($goal['event_label_contains'] ?? '') !== '') $parts[] = (__('Label contains', __FILE__) . ' <code>') . NativeAnalytics::h((string) $goal['event_label_contains']) . '</code>';
+    if((string) ($goal['event_target_contains'] ?? '') !== '') $parts[] = (__('Target contains', __FILE__) . ' <code>') . NativeAnalytics::h((string) $goal['event_target_contains']) . '</code>';
     if(!$parts) return ('<span class="pwna-muted">' . __('No event rule yet', __FILE__) . '</span>');
     return implode('<br>', $parts);
 }
@@ -1705,7 +1909,7 @@ protected function renderFunnelPanel(NativeAnalytics $analytics, $rangeSpec, arr
 
     // Definition form
     $out .= '<form method="post" class="pwna-funnel-form">';
-    $out .= '<input type="hidden" name="' . $this->sanitizer->entities($csrfName) . '" value="' . $this->sanitizer->entities($csrfValue) . '">';
+    $out .= '<input type="hidden" name="' . NativeAnalytics::h($csrfName) . '" value="' . NativeAnalytics::h($csrfValue) . '">';
     $out .= '<input type="hidden" name="pwna_action" value="save_funnel">';
     $out .= ('<label class="pwna-field pwna-span-all"><span>' . __('Funnel steps', __FILE__) . '</span>');
     $out .= '<textarea name="funnel_steps" rows="6" class="pwna-funnel-input" placeholder="/&#10;Product page = /shop/*&#10;event:cta/add_to_cart&#10;Thank you = /checkout/thank-you/">' . $this->sanitizer->entities($raw) . '</textarea>';
@@ -1713,7 +1917,7 @@ protected function renderFunnelPanel(NativeAnalytics $analytics, $rangeSpec, arr
         __('(prefix). Event steps:', __FILE__) . ' <code>event:group</code>, <code>event:group/name</code> or <code>event:group/name/label</code>' .
         __('. Prefix any line with', __FILE__) . ' <code>Label = </code> ' .
         __('for a custom label. Page and event steps can be mixed. Up to 8 steps.', __FILE__) . '</small></label>');
-    $out .= ('<div class="pwna-funnel-actions"><button type="submit" class="ui-button">' . __('Save &amp; run funnel', __FILE__) . '</button></div>');
+    $out .= ('<div class="pwna-funnel-actions"><button type="submit" class="ui-button">' . __('Save & run funnel', __FILE__) . '</button></div>');
     $out .= '</form>';
 
     if(count($steps) < 2) {
@@ -1721,7 +1925,7 @@ protected function renderFunnelPanel(NativeAnalytics $analytics, $rangeSpec, arr
         return $out;
     }
 
-    $report = $analytics->getFunnelReport($steps, $rangeSpec, $filters);
+    $report = $this->reportData('getFunnelReport', [$steps, $rangeSpec, $filters]);
     $rows = $report['steps'] ?? [];
     $entered = (int) ($report['entered'] ?? 0);
 
@@ -1739,7 +1943,7 @@ protected function renderFunnelPanel(NativeAnalytics $analytics, $rangeSpec, arr
         $badge = ((string) ($row['type'] ?? 'path') === 'event')
             ? ' <span class="pwna-funnel-badge pwna-funnel-badge-event">event</span>'
             : ' <span class="pwna-funnel-badge">page</span>';
-        $out .= '<div class="pwna-funnel-step-head"><span class="pwna-funnel-step-label"><strong>' . $stepNo . '.</strong> ' . $this->sanitizer->entities((string) $row['label']) . $badge . '</span>';
+        $out .= '<div class="pwna-funnel-step-head"><span class="pwna-funnel-step-label"><strong>' . $stepNo . '.</strong> ' . NativeAnalytics::h((string) $row['label']) . $badge . '</span>';
         $out .= '<span class="pwna-funnel-step-meta">' . number_format((int) $row['sessions']) . (' ' . __('sessions ·', __FILE__) . ' ') . rtrim(rtrim((string) $row['conv_from_start'], '0'), '.') . (
             __('% of start', __FILE__) . '</span></div>');
         $out .= '<div class="pwna-funnel-bar-track"><div class="pwna-funnel-bar" style="width:' . $width . '%;"></div></div>';
@@ -1756,7 +1960,7 @@ protected function renderFunnelPanel(NativeAnalytics $analytics, $rangeSpec, arr
     $tableRows = [];
     foreach($rows as $i => $row) {
         $tableRows[] = [
-            '<strong>' . ($i + 1) . '.</strong> ' . $this->sanitizer->entities((string) $row['label']),
+            '<strong>' . ($i + 1) . '.</strong> ' . NativeAnalytics::h((string) $row['label']),
             number_format((int) $row['sessions']),
             rtrim(rtrim((string) $row['conv_from_start'], '0'), '.') . '%',
             $i === 0 ? '—' : rtrim(rtrim((string) $row['conv_from_prev'], '0'), '.') . '%',
@@ -1792,7 +1996,7 @@ protected function renderGoalBuilderPanel(NativeAnalytics $analytics, array $goa
     if($goals) {
         $out .= ('<h3 class="pwna-configured-goals-title">' . __('Configured goals', __FILE__) . '</h3>');
         foreach($goals as $goal) {
-            $out .= '<details class="pwna-goal-detail"><summary>' . $this->sanitizer->entities((string) ($goal['title'] ?? __('Untitled goal', __FILE__))) . (empty($goal['active']) ? (' <span class="pwna-muted">' .
+            $out .= '<details class="pwna-goal-detail"><summary>' . NativeAnalytics::h((string) ($goal['title'] ?? __('Untitled goal', __FILE__))) . (empty($goal['active']) ? (' <span class="pwna-muted">' .
                 __('(inactive)', __FILE__) . '</span>') : '') . '</summary>';
             $out .= $this->renderGoalForm($goal, $suggestions);
             $out .= $this->renderDeleteGoalForm((int) ($goal['id'] ?? 0));
@@ -1813,9 +2017,9 @@ protected function renderGoalDatalists(array $suggestions) {
     ];
     $out = '';
     foreach($map as $key => $id) {
-        $out .= '<datalist id="' . $this->sanitizer->entities($id) . '">';
+        $out .= '<datalist id="' . NativeAnalytics::h($id) . '">';
         foreach((array) ($suggestions[$key] ?? []) as $value => $label) {
-            $out .= '<option value="' . $this->sanitizer->entities((string) $value) . '">' . $this->sanitizer->entities((string) $label) . '</option>';
+            $out .= '<option value="' . NativeAnalytics::h((string) $value) . '">' . NativeAnalytics::h((string) $label) . '</option>';
         }
         $out .= '</datalist>';
     }
@@ -1832,7 +2036,7 @@ protected function renderGoalForm(array $goal, array $suggestions = []) {
     if(!in_array($base, ['sessions', 'uniques'], true)) $base = 'sessions';
     $active = array_key_exists('active', $goal) ? !empty($goal['active']) : true;
     $out = '<form method="post" class="pwna-goal-form" data-pwna-goal-form="1">';
-    $out .= '<input type="hidden" name="' . $this->sanitizer->entities($csrfName) . '" value="' . $this->sanitizer->entities($csrfValue) . '">';
+    $out .= '<input type="hidden" name="' . NativeAnalytics::h($csrfName) . '" value="' . NativeAnalytics::h($csrfValue) . '">';
     $out .= '<input type="hidden" name="pwna_action" value="save_goal">';
     $out .= '<input type="hidden" name="id" value="' . $id . '">';
 
@@ -1906,7 +2110,7 @@ protected function renderRecentEventSelect(array $suggestions) {
     if($events) {
         $i = 0;
         foreach($events as $event) {
-            $out .= '<option value="' . (++$i) . '" data-event-group="' . $this->sanitizer->entities((string) ($event['event_group'] ?? '')) . '" data-event-name="' . $this->sanitizer->entities((string) ($event['event_name'] ?? '')) . '" data-event-label="' . $this->sanitizer->entities((string) ($event['event_label'] ?? '')) . '" data-event-target="' . $this->sanitizer->entities((string) ($event['event_target'] ?? '')) . '">' . $this->sanitizer->entities((string) ($event['title'] ?? __('Tracked event', __FILE__))) . '</option>';
+            $out .= '<option value="' . (++$i) . '" data-event-group="' . NativeAnalytics::h((string) ($event['event_group'] ?? '')) . '" data-event-name="' . NativeAnalytics::h((string) ($event['event_name'] ?? '')) . '" data-event-label="' . NativeAnalytics::h((string) ($event['event_label'] ?? '')) . '" data-event-target="' . NativeAnalytics::h((string) ($event['event_target'] ?? '')) . '">' . NativeAnalytics::h((string) ($event['title'] ?? __('Tracked event', __FILE__))) . '</option>';
         }
     } else {
         $out .= ('<option value="" disabled>' . __('No tracked events found in the selected range yet', __FILE__) . '</option>');
@@ -1923,7 +2127,7 @@ protected function renderRecentPageSelect(array $suggestions) {
         foreach($pages as $page) {
             $path = (string) ($page['path'] ?? '');
             $label = (string) ($page['label'] ?? $path);
-            $out .= '<option value="' . $this->sanitizer->entities($path) . '" data-path="' . $this->sanitizer->entities($path) . '">' . $this->sanitizer->entities($label) . '</option>';
+            $out .= '<option value="' . NativeAnalytics::h($path) . '" data-path="' . NativeAnalytics::h($path) . '">' . NativeAnalytics::h($label) . '</option>';
         }
     } else {
         $out .= ('<option value="" disabled>' . __('No recent page paths found in the selected range yet', __FILE__) . '</option>');
@@ -1933,9 +2137,9 @@ protected function renderRecentPageSelect(array $suggestions) {
 }
 
 protected function renderGoalInput($name, $label, $value, $placeholder = '', $help = '', $listId = '') {
-    $list = $listId !== '' ? ' list="' . $this->sanitizer->entities($listId) . '"' : '';
-    $out = '<label class="pwna-field"><span>' . $this->sanitizer->entities($label) . '</span><input type="text" name="' . $this->sanitizer->entities($name) . '" value="' . $this->sanitizer->entities((string) $value) . '" placeholder="' . $this->sanitizer->entities((string) $placeholder) . '"' . $list . '>';
-    if($help !== '') $out .= '<small class="pwna-field-help">' . $this->sanitizer->entities($help) . '</small>';
+    $list = $listId !== '' ? ' list="' . NativeAnalytics::h($listId) . '"' : '';
+    $out = '<label class="pwna-field"><span>' . NativeAnalytics::h($label) . '</span><input type="text" name="' . NativeAnalytics::h($name) . '" value="' . $this->sanitizer->entities((string) $value) . '" placeholder="' . NativeAnalytics::h((string) $placeholder) . '"' . $list . '>';
+    if($help !== '') $out .= '<small class="pwna-field-help">' . NativeAnalytics::h($help) . '</small>';
     $out .= '</label>';
     return $out;
 }
@@ -1945,7 +2149,7 @@ protected function renderDeleteGoalForm($goalId) {
     $csrfName = $this->session->CSRF->getTokenName();
     $csrfValue = $this->session->CSRF->getTokenValue();
     $out = '<form method="post" class="pwna-delete-goal-form" onsubmit="return confirm(\'Delete this goal? Existing analytics data is not deleted.\');">';
-    $out .= '<input type="hidden" name="' . $this->sanitizer->entities($csrfName) . '" value="' . $this->sanitizer->entities($csrfValue) . '">';
+    $out .= '<input type="hidden" name="' . NativeAnalytics::h($csrfName) . '" value="' . NativeAnalytics::h($csrfValue) . '">';
     $out .= '<input type="hidden" name="pwna_action" value="delete_goal">';
     $out .= '<input type="hidden" name="goal_id" value="' . (int) $goalId . '">';
     $out .= ('<button class="ui-button pwna-danger-button" type="submit">' . __('Delete goal', __FILE__) . '</button>');
@@ -1960,8 +2164,8 @@ protected function renderComparePanel(NativeAnalytics $analytics, array $rangeMe
     }
 
     $out = ('<div class="pwna-panel"><h2>' . __('Compare periods', __FILE__) . '</h2><p class="pwna-note">' .
-        __('Selected period:', __FILE__) . ' ') . $this->sanitizer->entities($rangeMeta['label']) . ('<br>' .
-        __('Compared against:', __FILE__) . ' ') . $this->sanitizer->entities($compareMeta['label']) . '</p>';
+        __('Selected period:', __FILE__) . ' ') . NativeAnalytics::h($rangeMeta['label']) . ('<br>' .
+        __('Compared against:', __FILE__) . ' ') . NativeAnalytics::h($compareMeta['label']) . '</p>';
     $out .= ('<div class="pwna-legend"><span class="pwna-legend-item"><span class="pwna-swatch"></span>' . __('Selected period', __FILE__) . '</span><span class="pwna-legend-item"><span class="pwna-swatch compare"></span>' .
         __('Comparison period', __FILE__) . '</span></div>');
     $out .= $this->renderComparisonCards($summary, $compareSummary, $quality, $compareQuality, $summary404, $compareSummary404);
@@ -1998,7 +2202,7 @@ protected function renderComparisonCards(array $summary, array $compareSummary, 
             $compareText .= '%';
         }
         $out .= '<div class="pwna-compare-card">';
-        $out .= '<div class="pwna-card-label">' . $this->sanitizer->entities($label) . '</div>';
+        $out .= '<div class="pwna-card-label">' . NativeAnalytics::h($label) . '</div>';
         $out .= '<div class="pwna-card-value">' . $currentText . '</div>';
         $out .= ('<div class="pwna-card-sub">' . __('Comparison:', __FILE__) . ' ') . $compareText . '</div>';
         $out .= ('<div class="pwna-compare-meta"><span>' . __('Change', __FILE__) . '</span>') . $this->renderDeltaBadge($currentValue, $compareValue, $decimals) . '</div>';
@@ -2029,7 +2233,7 @@ protected function renderDeltaBadge($current, $compare, $decimals = 0) {
     $class = 'pwna-delta is-flat';
     if($delta > 0.001) $class = 'pwna-delta is-up';
     elseif($delta < -0.001) $class = 'pwna-delta is-down';
-    return '<span class="' . $class . '">' . $this->sanitizer->entities($text) . '</span>';
+    return '<span class="' . $class . '">' . NativeAnalytics::h($text) . '</span>';
 }
 
 protected function calculateDelta($current, $compare) {
@@ -2054,7 +2258,7 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
     $text = trim((string) $text);
     if($text === '') return '';
     $class = trim('pwna-help-tip ' . (string) $extraClass);
-    return '<span class="' . $this->sanitizer->entities($class) . '" tabindex="0" aria-label="' . $this->sanitizer->entities($label) . '"><span class="pwna-help-tip-icon">?</span><span class="pwna-help-tip-bubble">' . nl2br($this->sanitizer->entities($text)) . '</span></span>';
+    return '<span class="' . NativeAnalytics::h($class) . '" tabindex="0" aria-label="' . NativeAnalytics::h($label) . '"><span class="pwna-help-tip-icon">?</span><span class="pwna-help-tip-bubble">' . nl2br(NativeAnalytics::h($text)) . '</span></span>';
 }
 
     protected function renderManageActions() {
@@ -2096,9 +2300,9 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
             $out .= '<div class="pwna-action-item">';
             $out .= '<div class="pwna-action-button-wrap">';
             $out .= '<form method="post">';
-            $out .= '<input type="hidden" name="' . $this->sanitizer->entities($csrfName) . '" value="' . $this->sanitizer->entities($csrfValue) . '">';
-            $out .= '<input type="hidden" name="pwna_action" value="' . $this->sanitizer->entities($value) . '">';
-            $out .= '<button class="ui-button pwna-button-tip" type="submit" data-pwna-tip="' . $this->sanitizer->entities($item['help']) . '">' . $this->sanitizer->entities($item['label']) . '</button></form>';
+            $out .= '<input type="hidden" name="' . NativeAnalytics::h($csrfName) . '" value="' . NativeAnalytics::h($csrfValue) . '">';
+            $out .= '<input type="hidden" name="pwna_action" value="' . NativeAnalytics::h($value) . '">';
+            $out .= '<button class="ui-button pwna-button-tip" type="submit" data-pwna-tip="' . NativeAnalytics::h($item['help']) . '">' . NativeAnalytics::h($item['label']) . '</button></form>';
             $out .= '</div>';
             $out .= '</div>';
         }
@@ -2107,7 +2311,7 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
         $out .= ('<h3>' . __('Danger zone', __FILE__) . '</h3>');
         $out .= ('<p class="pwna-note">' . __('Reset analytics data permanently deletes all tracked page views, sessions, daily aggregates, goal aggregates and engagement events. Goal definitions stay intact. Module settings and dashboard pages stay intact.', __FILE__) . '</p>');
         $out .= "<form method=\"post\" onsubmit=\"return confirm('Are you sure you want to reset all analytics data? This cannot be undone.');\">";
-        $out .= '<input type="hidden" name="' . $this->sanitizer->entities($csrfName) . '" value="' . $this->sanitizer->entities($csrfValue) . '">';
+        $out .= '<input type="hidden" name="' . NativeAnalytics::h($csrfName) . '" value="' . NativeAnalytics::h($csrfValue) . '">';
         $out .= '<input type="hidden" name="pwna_action" value="reset_analytics_data">';
         $out .= ('<button class="ui-button pwna-danger-button" type="submit">' . __('Reset analytics data', __FILE__) . '</button>');
         $out .= '</form>';
@@ -2130,7 +2334,7 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
         ];
         $out = '<div class="pwna-cards">';
         foreach($cards as $card) {
-            $out .= '<div class="pwna-card"><div class="pwna-card-label">' . $this->sanitizer->entities($card[0]) . '</div><div class="pwna-card-value" data-pwna-card="' . $this->sanitizer->entities($card[2]) . '">' . $card[1] . '</div></div>';
+            $out .= '<div class="pwna-card"><div class="pwna-card-label">' . NativeAnalytics::h($card[0]) . '</div><div class="pwna-card-value" data-pwna-card="' . NativeAnalytics::h($card[2]) . '">' . $card[1] . '</div></div>';
         }
         $out .= '</div>';
         return $out;
@@ -2179,9 +2383,9 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
 
         $mapped = [];
         foreach($rows as $row) {
-            $pageLabel = $this->sanitizer->entities($row['current_path']);
+            $pageLabel = NativeAnalytics::h($row['current_path']);
             if(!empty($row['page_title'])) {
-                $pageLabel = '<strong>' . $this->sanitizer->entities(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->sanitizer->entities((string) $row['current_path']) . '</span>';
+                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['current_path']) . '</span>';
             }
             if((int) ($row['status_code'] ?? 200) === 404) {
                 $pageLabel .= '<br><span class="pwna-badge">404</span>';
@@ -2195,18 +2399,18 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
             if($canBlock && $rowIpHash !== '') {
                 $hashShort = substr($rowIpHash, 0, 12);
                 $actionCell = '<form method="post" style="display:inline" onsubmit="return confirm(\'Block this IP from future tracking? This will silently drop all requests from this visitor.\');">'
-                    . '<input type="hidden" name="' . $this->sanitizer->entities($csrfName) . '" value="' . $this->sanitizer->entities($csrfValue) . '">'
+                    . '<input type="hidden" name="' . NativeAnalytics::h($csrfName) . '" value="' . NativeAnalytics::h($csrfValue) . '">'
                     . '<input type="hidden" name="pwna_action" value="block_ip">'
-                    . '<input type="hidden" name="ip_hash" value="' . $this->sanitizer->entities($rowIpHash) . '">'
-                    . '<button type="submit" class="pwna-secondary-btn" title="' . __('Block this visitor IP', __FILE__) . ' (hash: ' . $this->sanitizer->entities($hashShort) . '…)" style="padding:2px 8px;font-size:11px;">' .
+                    . '<input type="hidden" name="ip_hash" value="' . NativeAnalytics::h($rowIpHash) . '">'
+                    . '<button type="submit" class="pwna-secondary-btn" title="' . __('Block this visitor IP', __FILE__) . ' (hash: ' . NativeAnalytics::h($hashShort) . '…)" style="padding:2px 8px;font-size:11px;">' .
                         __('Block', __FILE__) . '</button>'
                     . '</form>';
             }
             $rowCells = [
                 $pageLabel,
-                $this->sanitizer->entities((string) $row['device_type']),
-                $this->sanitizer->entities((string) $row['browser']),
-                $this->sanitizer->entities($this->formatDateTime($analytics, $row['last_seen_at'])),
+                NativeAnalytics::h((string) $row['device_type']),
+                NativeAnalytics::h((string) $row['browser']),
+                NativeAnalytics::h($this->formatDateTime($analytics, $row['last_seen_at'])),
             ];
             if($canBlock) $rowCells[] = $actionCell;
             $mapped[] = $rowCells;
@@ -2222,20 +2426,20 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
     }
 
     protected function renderSimpleTable($title, array $headers, array $rows, $searchable = false) {
-        $out = '<div class="pwna-panel"><h2>' . $this->sanitizer->entities($title) . '</h2>';
+        $out = '<div class="pwna-panel"><h2>' . NativeAnalytics::h($title) . '</h2>';
         if(!$rows) return $out . ('<p class="pwna-empty">' . __('No data yet.', __FILE__) . '</p></div>');
         if($searchable && count($rows) > 10) {
             $uid = 'pwna-search-' . substr(md5($title), 0, 8);
-            $out .= '<div class="pwna-table-search-wrap"><input type="search" class="pwna-table-search" data-pwna-table="' . $uid . '" placeholder="Filter ' . $this->sanitizer->entities(strtolower($title)) . '…" aria-label="Filter table"></div>';
+            $out .= '<div class="pwna-table-search-wrap"><input type="search" class="pwna-table-search" data-pwna-table="' . $uid . '" placeholder="Filter ' . NativeAnalytics::h(strtolower($title)) . '…" aria-label="Filter table"></div>';
             return $out . $this->renderSimpleTableBodyOnly($headers, $rows, $uid) . '</div>';
         }
         return $out . $this->renderSimpleTableBodyOnly($headers, $rows) . '</div>';
     }
 
     protected function renderSimpleTableBodyOnly(array $headers, array $rows, $tableId = '') {
-        $idAttr = $tableId ? ' id="' . $this->sanitizer->entities($tableId) . '"' : '';
+        $idAttr = $tableId ? ' id="' . NativeAnalytics::h($tableId) . '"' : '';
         $out = '<div class="pwna-table-wrap"><table class="pwna-table"' . $idAttr . '><thead><tr>';
-        foreach($headers as $header) $out .= '<th>' . $this->sanitizer->entities($header) . '</th>';
+        foreach($headers as $header) $out .= '<th>' . NativeAnalytics::h($header) . '</th>';
         $out .= '</tr></thead><tbody>';
         foreach($rows as $row) {
             $out .= '<tr>';
@@ -2345,7 +2549,7 @@ protected function renderChartTooltipScript() {
             'chartGeometry' => $analytics->getChartGeometry(),
             'liveCharts' => ((string) $rangeMeta['fromDate'] === '' && (string) $rangeMeta['toDate'] === ''),
             // Texts used by the live-update script, so they can be translated.
-            't' => [
+            't' => array_map(['\\ProcessWire\\NativeAnalytics', 'plain'], [
                 'active' => sprintf(__('Active in the last %d minutes.', __FILE__), (int) $minutes),
                 'none' => __('No active visitors right now.', __FILE__),
                 'page' => __('Page', __FILE__),
@@ -2359,7 +2563,7 @@ protected function renderChartTooltipScript() {
                 'live' => __('Live · updated just now', __FILE__),
                 'updated' => __('Updated just now', __FILE__),
                 'paused' => __('Paused (tab hidden)', __FILE__),
-            ],
+            ]),
             'refreshMs' => (function() use ($analytics) {
                 $secs = (int) $analytics->realtimeRefreshSeconds;
                 if($secs <= 0) return 0;
@@ -2602,9 +2806,9 @@ HTML;
      * Content tab: declining / growing pages and pages nobody visited.
      */
     protected function renderContentInsights(NativeAnalytics $analytics, $rangeSpec, array $filters) {
-        $declining = $analytics->getPageTrends($rangeSpec, 'down', 15, 10, $filters);
-        $growing = $analytics->getPageTrends($rangeSpec, 'up', 15, 10, $filters);
-        $unvisited = $analytics->getPagesWithoutVisits($rangeSpec, 50, $filters);
+        $declining = $this->reportData('getPageTrends', [$rangeSpec, 'down', 15, 10, $filters]);
+        $growing = $this->reportData('getPageTrends', [$rangeSpec, 'up', 15, 10, $filters]);
+        $unvisited = $this->reportData('getPagesWithoutVisits', [$rangeSpec, 50, $filters], true);
 
         $out = ('<div class="pwna-panel"><h2>' . __('Content insights', __FILE__) . '</h2><p class="pwna-note">')
             . (__('Compares the selected period with the previous period of the same length, and lists published pages that got no visits.', __FILE__) . ' ')
@@ -2632,28 +2836,28 @@ HTML;
 
         $rows = [];
         foreach($unvisited['rows'] as $row) {
-            $label = '<strong>' . $this->sanitizer->entities(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->sanitizer->entities((string) $row['path']) . '</span>';
-            $edit = $row['edit_url'] !== '' ? '<a href="' . $this->sanitizer->entities($row['edit_url']) . ('">' . __('Edit', __FILE__) . '</a>') : '';
-            $rows[] = [$label, $this->sanitizer->entities((string) $row['template']), $this->sanitizer->entities($this->formatDate($analytics, $row['modified'])), $edit];
+            $label = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>';
+            $edit = $row['edit_url'] !== '' ? '<a href="' . NativeAnalytics::h($row['edit_url']) . ('">' . __('Edit', __FILE__) . '</a>') : '';
+            $rows[] = [$label, NativeAnalytics::h((string) $row['template']), NativeAnalytics::h($this->formatDate($analytics, $row['modified'])), $edit];
         }
         $table = $this->renderSimpleTable($title, [ __('Page', __FILE__),
             __('Template', __FILE__),
             __('Last modified', __FILE__), ''], $rows, true);
         // Inject the explanatory note under the heading.
-        $out .= preg_replace('~</h2>~', '</h2><p class="pwna-note">' . $this->sanitizer->entities($note) . '</p>', $table, 1);
+        $out .= preg_replace('~</h2>~', '</h2><p class="pwna-note">' . NativeAnalytics::h($note) . '</p>', $table, 1);
         return $out;
     }
 
     protected function mapTrendRows(array $rows) {
         $mapped = [];
         foreach($rows as $row) {
-            $label = $this->sanitizer->entities((string) $row['path']);
+            $label = NativeAnalytics::h((string) $row['path']);
             if(!empty($row['page_title'])) {
-                $label = '<strong>' . $this->sanitizer->entities(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->sanitizer->entities((string) $row['path']) . '</span>';
+                $label = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>';
             }
             $pct = $row['change_pct'];
             $change = $pct === null ? 'new' : (($pct > 0 ? '+' : '') . number_format((float) $pct, 1) . ' %');
-            $mapped[] = [$label, number_format((int) $row['previous']), number_format((int) $row['current']), $this->sanitizer->entities($change)];
+            $mapped[] = [$label, number_format((int) $row['previous']), number_format((int) $row['current']), NativeAnalytics::h($change)];
         }
         return $mapped;
     }
@@ -2670,7 +2874,7 @@ HTML;
         $rows = [];
         foreach($report['rows'] ?? [] as $r) {
             $rows[] = [
-                $this->sanitizer->entities((string) $r['label']) . ($r['reason'] !== '' ? ' <span class="pwna-muted">' . $this->sanitizer->entities((string) $r['reason']) . '</span>' : ''),
+                NativeAnalytics::h((string) $r['label']) . ($r['reason'] !== '' ? ' <span class="pwna-muted">' . NativeAnalytics::h((string) $r['reason']) . '</span>' : ''),
                 number_format((int) $r['hits']),
                 number_format((int) $r['sessions']),
                 number_format((int) $r['events']),
@@ -2684,15 +2888,15 @@ HTML;
         $note = $botHits > 0
             ? sprintf('%1$s flagged pageviews in this period (%2$s %% of recorded pageviews). These are kept for review but excluded from all reports.', number_format($botHits), $share)
             : __('No flagged bot traffic in this period. Known crawlers are filtered before they are recorded and are not counted here.', __FILE__);
-        return preg_replace('~</h2>~', '</h2><p class="pwna-note">' . $this->sanitizer->entities($note) . '</p>', $table, 1);
+        return preg_replace('~</h2>~', '</h2><p class="pwna-note">' . NativeAnalytics::h($note) . '</p>', $table, 1);
     }
 
     protected function mapTopPages(array $rows) {
         $mapped = [];
         foreach($rows as $row) {
-            $pageLabel = $this->sanitizer->entities($row['path']);
+            $pageLabel = NativeAnalytics::h($row['path']);
             if(!empty($row['page_title'])) {
-                $pageLabel = '<strong>' . $this->sanitizer->entities(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->sanitizer->entities((string) $row['path']) . '</span>'; 
+                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>'; 
             }
             $mapped[] = [$pageLabel, number_format((int) $row['views']), number_format((int) $row['uniques']), number_format((int) $row['sessions'])];
         }
@@ -2702,9 +2906,9 @@ HTML;
     protected function mapSessionPageRows(array $rows) {
         $mapped = [];
         foreach($rows as $row) {
-            $pageLabel = $this->sanitizer->entities($row['path']);
+            $pageLabel = NativeAnalytics::h($row['path']);
             if(!empty($row['page_title'])) {
-                $pageLabel = '<strong>' . $this->sanitizer->entities(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->sanitizer->entities((string) $row['path']) . '</span>'; 
+                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>'; 
             }
             $mapped[] = [$pageLabel, number_format((int) ($row['sessions'] ?? 0))];
         }
@@ -2715,7 +2919,7 @@ HTML;
         $mapped = [];
         foreach($rows as $row) {
             $mapped[] = [
-                '<span class="pwna-break">' . $this->sanitizer->entities((string) ($row['label'] ?? '—')) . '</span>',
+                '<span class="pwna-break">' . NativeAnalytics::h((string) ($row['label'] ?? '—')) . '</span>',
                 number_format((int) ($row['views'] ?? 0)),
                 number_format((int) ($row['uniques'] ?? 0)),
                 number_format((int) ($row['sessions'] ?? 0)),
@@ -2730,7 +2934,7 @@ HTML;
             $label = (string) ($row['label'] ?? '');
             if($label === '') $label = '—';
             $mapped[] = [
-                '<span class="pwna-break">' . $this->sanitizer->entities($label) . '</span>',
+                '<span class="pwna-break">' . NativeAnalytics::h($label) . '</span>',
                 number_format((int) ($row['sessions'] ?? 0)),
                 number_format((int) ($row['uniques'] ?? 0)),
             ];
@@ -2742,7 +2946,7 @@ HTML;
         $mapped = [];
         foreach($rows as $row) {
             $mapped[] = [
-                '<span class="pwna-break">' . $this->sanitizer->entities($row['path']) . '</span>',
+                '<span class="pwna-break">' . NativeAnalytics::h($row['path']) . '</span>',
                 number_format((int) $row['views']),
                 number_format((int) $row['uniques']),
             ];
@@ -2754,7 +2958,7 @@ HTML;
         $mapped = [];
         foreach($rows as $row) {
             $label = isset($row[$field]) ? $row[$field] : ($row['label'] ?? '—');
-            $mapped[] = [$this->sanitizer->entities((string) $label), number_format((int) ($row['views'] ?? 0))];
+            $mapped[] = [NativeAnalytics::h((string) $label), number_format((int) ($row['views'] ?? 0))];
         }
         return $mapped;
     }
@@ -2777,7 +2981,7 @@ protected function renderEventHelperPanel() {
     $html .= ('<p class="pwna-note">' . __('Good for hero buttons, contact links, pricing CTAs, booking links, demo requests and similar actions.', __FILE__) . '</p>');
     $html .= ('<div class="pwna-code-row"><span class="pwna-copy-note">' . __('Copy-paste example', __FILE__) . '</span><button type="button" class="pwna-secondary-btn pwna-copy-btn" data-pwna-copy-target="#pwna-code-link">' .
         __('Copy', __FILE__) . '</button></div>');
-    $html .= '<pre class="pwna-code" id="pwna-code-link"><code>' . $this->sanitizer->entities($linkSnippet) . '</code></pre>';
+    $html .= '<pre class="pwna-code" id="pwna-code-link"><code>' . NativeAnalytics::h($linkSnippet) . '</code></pre>';
     $html .= '</div>';
 
     $html .= '<div class="pwna-helper-block">';
@@ -2785,7 +2989,7 @@ protected function renderEventHelperPanel() {
     $html .= ('<p class="pwna-note">' . __('Useful for JS buttons, modal openers, AJAX actions, tabs, configurators and other buttons that do not behave like normal links.', __FILE__) . '</p>');
     $html .= ('<div class="pwna-code-row"><span class="pwna-copy-note">' . __('Copy-paste example', __FILE__) . '</span><button type="button" class="pwna-secondary-btn pwna-copy-btn" data-pwna-copy-target="#pwna-code-button">' .
         __('Copy', __FILE__) . '</button></div>');
-    $html .= '<pre class="pwna-code" id="pwna-code-button"><code>' . $this->sanitizer->entities($buttonSnippet) . '</code></pre>';
+    $html .= '<pre class="pwna-code" id="pwna-code-button"><code>' . NativeAnalytics::h($buttonSnippet) . '</code></pre>';
     $html .= '</div>';
 
     $html .= '<div class="pwna-helper-grid">';
@@ -2805,7 +3009,7 @@ protected function renderEventHelperPanel() {
     $html .= '</div>';
     $html .= ('<div class="pwna-helper-actions"><button type="button" class="pwna-secondary-btn" data-pwna-generate="1">' . __('Generate snippet', __FILE__) . '</button><button type="button" class="pwna-secondary-btn pwna-copy-btn" data-pwna-copy-target="#pwna-generated-code">' .
         __('Copy generated', __FILE__) . '</button></div>');
-    $html .= ('<div class="pwna-generated-wrap"><span class="pwna-copy-note">' . __('Generated HTML snippet', __FILE__) . '</span><pre class="pwna-code" id="pwna-generated-code"><code>') . $this->sanitizer->entities($generatedDefault) . '</code></pre></div>';
+    $html .= ('<div class="pwna-generated-wrap"><span class="pwna-copy-note">' . __('Generated HTML snippet', __FILE__) . '</span><pre class="pwna-code" id="pwna-generated-code"><code>') . NativeAnalytics::h($generatedDefault) . '</code></pre></div>';
     $html .= '</div>';
 
     $html .= '<div class="pwna-helper-block">';
@@ -2876,7 +3080,7 @@ protected function renderEventCards(array $all, array $forms, array $downloads, 
         ];
         $out = '<div class="pwna-cards">';
         foreach($cards as $card) {
-            $out .= '<div class="pwna-card"><div class="pwna-card-label">' . $this->sanitizer->entities($card[0]) . '</div><div class="pwna-card-value">' . number_format((int) $card[1]) . '</div></div>';
+            $out .= '<div class="pwna-card"><div class="pwna-card-label">' . NativeAnalytics::h($card[0]) . '</div><div class="pwna-card-value">' . number_format((int) $card[1]) . '</div></div>';
         }
         $out .= '</div>';
         return $out;
@@ -2886,10 +3090,10 @@ protected function renderEventCards(array $all, array $forms, array $downloads, 
         $mapped = [];
         foreach($rows as $row) {
             $primary = (string) (($row['event_label'] ?? '') ?: ($row['event_name'] ?? 'event'));
-            $label = '<strong>' . $this->sanitizer->entities($primary) . '</strong>';
+            $label = '<strong>' . NativeAnalytics::h($primary) . '</strong>';
             $meta = (string) ($row['event_group'] ?? 'custom');
             if(!empty($row['event_target'])) $meta .= ' · ' . (string) $row['event_target'];
-            $label .= '<br><span class="pwna-muted pwna-break">' . $this->sanitizer->entities($meta) . '</span>';
+            $label .= '<br><span class="pwna-muted pwna-break">' . NativeAnalytics::h($meta) . '</span>';
             $mapped[] = [$label, number_format((int) ($row['events'] ?? 0)), number_format((int) ($row['uniques'] ?? 0)), number_format((int) ($row['sessions'] ?? 0))];
         }
         return $mapped;
@@ -2899,8 +3103,8 @@ protected function renderEventCards(array $all, array $forms, array $downloads, 
         $mapped = [];
         foreach($rows as $row) {
             $primary = (string) (($row['event_label'] ?? '') ?: ($row['event_name'] ?? 'event'));
-            $label = '<strong>' . $this->sanitizer->entities($primary) . '</strong>';
-            if(!empty($row['event_target'])) $label .= '<br><span class="pwna-muted pwna-break">' . $this->sanitizer->entities((string) $row['event_target']) . '</span>';
+            $label = '<strong>' . NativeAnalytics::h($primary) . '</strong>';
+            if(!empty($row['event_target'])) $label .= '<br><span class="pwna-muted pwna-break">' . NativeAnalytics::h((string) $row['event_target']) . '</span>';
             $mapped[] = [$label, number_format((int) ($row['events'] ?? 0)), number_format((int) ($row['sessions'] ?? 0))];
         }
         return $mapped;
@@ -2910,8 +3114,8 @@ protected function renderEventCards(array $all, array $forms, array $downloads, 
         $mapped = [];
         foreach($rows as $row) {
             $mapped[] = [
-                '<span class="pwna-break">' . $this->sanitizer->entities((string) ($row['event_target'] ?? '—')) . '</span>',
-                $this->sanitizer->entities((string) ($row['event_group'] ?? 'custom')),
+                '<span class="pwna-break">' . NativeAnalytics::h((string) ($row['event_target'] ?? '—')) . '</span>',
+                NativeAnalytics::h((string) ($row['event_group'] ?? 'custom')),
                 number_format((int) ($row['events'] ?? 0)),
                 number_format((int) ($row['sessions'] ?? 0)),
             ];

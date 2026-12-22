@@ -2,6 +2,22 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.47
+
+### Dashboard opens at once on sites with a lot of traffic
+- **Cause:** one view of the dashboard runs about 45 report queries over the selected range (all tabs are prepared together). With some tens of thousands of page views per month that takes several seconds on every load — measured 6.5 s for 46,000 views in 30 days on a test server, 10–15 s reported from a live site. This was not new in 1.0.4x; it grows with the amount of data.
+- **Dashboard data cache.** The computed reports are now kept per range/filter. A copy younger than the configured lifetime (default 5 minutes) is used as it is. An older copy (up to 7 days) is shown immediately, labelled "Data from …", and renewed by a background request; the page then reloads by itself, or offers a "Show it" link if you were typing in a form. Measured: 0.1–0.5 s instead of 6.5 s.
+- "Refresh now" always computes fresh data. Current visitors and the health panel are never cached. Saving a goal or funnel, purging, rebuilding or resetting data clears the cache.
+- New setting **Data retention & performance → Dashboard data cache (minutes)**; 0 turns the cache off.
+- **Lighter live updates.** The open dashboard polled every 10 seconds and recomputed the totals of the whole range each time (several full scans plus row counts of all tables). These totals are now recomputed at most once a minute; current visitors stay live.
+
+### Fixes
+- **Translated screens showed `&#039;` instead of apostrophes** (very visible in French and Italian: "d&#039;entrée"), and `&middot;` / `&amp;` appeared literally in every language. ProcessWire returns translatable text already entity-encoded and the module encoded it a second time. All module output now encodes without double-encoding; texts used by scripts, the CSV/DOCX exports and the plain-text part and subject of the monthly e-mail are plain text.
+- Two source phrases changed for this ("· Last disk reclaim:", "Save & run funnel"); the bundled translations are updated and installed automatically.
+
+### Tested
+- This release was run on a real ProcessWire 3.0.262 / MariaDB installation with 189,000 stored hits: fresh install (LazyCron installed automatically), upgrade, uninstall and reinstall (settings restored, data kept), multi-language with German, French and Italian, all dashboard tabs, settings, exports and the report preview.
+
 ## 1.0.46
 
 ### More bundled translations — Spanish, French, Italian

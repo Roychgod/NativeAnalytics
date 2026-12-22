@@ -2,6 +2,48 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.51
+
+- **Funnel percentages were wrong for multiples of ten.** 100 % was shown as "1 %", 50 % as "5 %" - so the first step always read "1 % of start". The bars and session counts were right.
+- All numbers on every dashboard tab use the number format of your browser. Before, only the Overview cards did.
+- Charts with few views no longer repeat the same number on the axis.
+- More translated texts: funnel steps, goal type and rate, "new" in comparisons, section titles in the PDF/DOCX report.
+
+## 1.0.50
+
+- Numbers on the dashboard cards use the number format of your browser from the start. Since 1.0.48 they switched format after the first minute.
+- Translated the texts that were still English: bot traffic and pages-without-visits summaries, confirmation questions, table filter, page finder and copy buttons.
+
+## 1.0.49
+
+- Loading a dashboard tab and the live updates no longer hold the PHP session while the reports are computed. Before, other admin requests of the same user had to wait for them.
+- A date that does not exist (for example `2026-99-99` in the address) is ignored. Before, it made the database read the whole hits table.
+
+## 1.0.48
+
+This release fixes the cause of the slow dashboard; 1.0.47 only avoided repeating the work. Thanks to the user who reviewed 1.0.47 and benchmarked it on his own data.
+
+### Faster reports without the cache
+- **Only the open tab is computed.** Before, every load prepared all eight tabs. The other tabs are now loaded when you open them, and background renewal computes the reports of one tab only, without rendering HTML.
+- **Top pages** ranks on narrow columns first and reads titles and unique visitors for the ranked pages only.
+- **Session quality, landing pages and exit pages** share one grouping of the range instead of three (temporary table, with a subquery as fallback where temporary tables are not available).
+- **Browsers, devices, operating systems** come from one query instead of three. Together with referrers and search terms they count views only, as they did up to 1.0.42.
+- The bot report no longer counts distinct sessions of human traffic.
+- Measured on a test server, Overview without cache, 46,000 views in 30 days: 24 s -> 4.3 s with long titles/paths and little database memory; 6.5 s -> 1.8 s on a comfortable server.
+
+### Correction to the 1.0.47 notes
+- 1.0.47 said the slowness was not new in 1.0.4x. That was only partly true: preparing all tabs was not new, but since 1.0.43 the referrer, search term, browser, device and OS reports also counted unique visitors and sessions that no screen shows, which made them about three times slower. Fixed here.
+
+### Cache and live updates
+- Report results are cached one by one, so tabs share what they have in common.
+- A failed cache write is no longer reported as a successful renewal. Before, the page could reload again and again with the same old data. The open tab is now replaced in place, once, and shows "Update failed" if the data could not be stored.
+- The renewal lock is atomic (database lock, released automatically) and separate for each tab, range and filter.
+- Live updates ask for the totals of the range at most once a minute, not right after the page was rendered, and this no longer depends on the dashboard cache setting. Current visitors stay live.
+
+### Changed
+- Top/landing/exit pages show the most recent title of a page; before it was the alphabetically last one.
+- `getTabs()` hooks now receive placeholders for the tab contents. Removing, adding or wrapping tabs works as before.
+
 ## 1.0.47
 
 ### Dashboard opens at once on sites with a lot of traffic

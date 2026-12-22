@@ -4,11 +4,11 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.47';
+    const VERSION = '1.0.51';
     /** Same version as the integer used in module info. Read from code, never from the module info cache. */
-    const VERSION_INT = 1047;
+    const VERSION_INT = 1051;
     /** Bump when the bundled translation files in /languages/ change. */
-    const TRANSLATIONS_VERSION = 3;
+    const TRANSLATIONS_VERSION = 6;
 
     /**
      * Markers that no person's browser carries. Used by the client tracker
@@ -115,6 +115,12 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
      * titles they are matched to. ProcessWire has no language codes of its
      * own, so a site language is recognised by its name or title.
      */
+    /** Session groupings of this request, see getSessionSource() */
+    protected $sessionSources = [];
+    protected $sessionTempTables = true;
+    /** Browser/device/OS views of this request, see getTechViews() */
+    protected $techViews = [];
+
     protected $bundledLanguages = [
         'sl' => ['sl', 'slo', 'si', 'slv', 'slovenian', 'slovene', 'slovenscina', 'slovenščina', 'slovensko', 'slovenski'],
         'de' => ['de', 'deu', 'ger', 'german', 'deutsch', 'nemscina', 'nemščina'],
@@ -128,7 +134,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1047,
+            'version' => 1051,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
@@ -2989,6 +2995,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(!$this->wire('user')->hasPermission('nativeanalytics-view')) {
             $this->sendTrackingResponse(403, ['ok' => false, 'message' => 'Forbidden']);
         }
+        // Only reads from here on: do not keep other admin requests of this user waiting.
+        if(function_exists('session_write_close')) @session_write_close();
         $input = $this->wire('input');
         $days = max(1, min(365, (int) ($input->get('range_days') ?: 30)));
         $minutes = max(1, min(60, (int) ($input->get('minutes') ?: (int) $this->realtimeWindowMinutes)));
@@ -3028,41 +3036,54 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             unset($row);
         }
 
-        // The totals of the whole range are several full scans of the range. The
-        // dashboard polls every few seconds, so they are recomputed at most
-        // once a minute; current visitors stay live.
-        $totals = null;
-        $totalsKey = 'live.' . md5(json_encode([$days, $fromDate, $toDate, $filters]));
-        $useCache = $this->getReportCacheSeconds() > 0;
-        if($useCache) {
-            $stored = $this->getReportCache($totalsKey);
-            $age = $stored ? time() - (int) $stored['at'] : -1;
-            if($stored && $age >= 0 && $age < 60) $totals = $stored['data'];
-        }
-        if(!is_array($totals) || !isset($totals['summary'], $totals['summary404'], $totals['sessionQuality'], $totals['chartLatest'])) {
-            $totals = [
-                'summary' => $this->getSummary($rangeSpec, $filters),
-                'summary404' => $this->get404Summary($rangeSpec),
-                'sessionQuality' => $this->getSessionQuality($rangeSpec, $filters),
-                'chartLatest' => $this->getChartLatestSlots($rangeSpec, $filters),
-                'health' => $this->getHealthSnapshot(), // row counts of all tables
-            ];
-            if($useCache) $this->saveReportCache($totalsKey, $totals, 0, 300);
-        }
-
         $payload = [
             'ok' => true,
-            'summary' => $totals['summary'],
             'current' => $this->getCurrentVisitorsSummary($minutes, $filters),
-            'summary404' => $totals['summary404'],
-            'sessionQuality' => $totals['sessionQuality'],
-            'health' => $totals['health'] ?? $this->getHealthSnapshot(),
-            'chartLatest' => $totals['chartLatest'],
             'currentVisitors' => $currentVisitors,
             'minutes' => $minutes,
             'ts' => date('c'),
         ];
+        // Totals of the whole range are full scans. The dashboard asks for them
+        // only when they are due; current visitors are sent with every request.
+        if((string) $input->get('totals') !== '0') {
+            $totals = $this->getLiveTotals($rangeSpec, $filters);
+            if($totals) $payload += $totals;
+        }
         $this->sendTrackingResponse(200, $payload);
+    }
+
+    /**
+     * Range totals for the live dashboard, computed at most once a minute for
+     * all viewers together. Independent of the dashboard cache setting.
+     *
+     * @return array Empty when another request is computing them right now
+     */
+    protected function getLiveTotals($rangeSpec, array $filters) {
+        $key = 'live.' . md5(json_encode([$rangeSpec, $filters]));
+        $read = function() use ($key) {
+            $stored = $this->getReportCache($key);
+            $age = $stored ? time() - (int) $stored['at'] : -1;
+            return ($stored && $age >= 0 && $age < 60) ? $stored['data'] : [];
+        };
+        $totals = $read();
+        if($totals) return $totals;
+        if(!$this->lockReportCache($key)) return [];
+        try {
+            $totals = $read(); // finished by another request a moment ago
+            if(!$totals) {
+                $totals = [
+                    'summary' => $this->getSummary($rangeSpec, $filters),
+                    'summary404' => $this->get404Summary($rangeSpec),
+                    'sessionQuality' => $this->getSessionQuality($rangeSpec, $filters),
+                    'chartLatest' => $this->getChartLatestSlots($rangeSpec, $filters),
+                    'health' => $this->getHealthSnapshot(), // row counts of all tables
+                ];
+                $this->saveReportCache($key, $totals, 0, 300);
+            }
+        } finally {
+            $this->unlockReportCache($key);
+        }
+        return $totals;
     }
 
     protected function trackCurrentRequestServerSide() {
@@ -4654,6 +4675,28 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     /**
+     * Views per browser, device type and operating system, from one pass over the range.
+     */
+    protected function getTechViews(array $range, array $filters) {
+        $where = $this->buildWhere($filters, $range);
+        $key = md5(json_encode($where));
+        if(isset($this->techViews[$key]) && time() - $this->techViews[$key]['at'] < 30) return $this->techViews[$key];
+        $out = ['at' => time(), 'browser' => [], 'device_type' => [], 'os' => []];
+        $stmt = $this->wire('database')->prepare("SELECT browser, device_type, os, COUNT(*) AS views
+                FROM `" . self::HITS_TABLE . "`
+                WHERE {$where['sql']}
+                GROUP BY browser, device_type, os");
+        $stmt->execute($where['params']);
+        foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+            foreach(['browser', 'device_type', 'os'] as $column) {
+                $out[$column][$row[$column]] = ($out[$column][$row[$column]] ?? 0) + (int) $row['views'];
+            }
+        }
+        $this->techViews[$key] = $out;
+        return $out;
+    }
+
+    /**
      * Site-wide ranking of one dimension over a range: raw hits for the days
      * that still have them, DIMS_TABLE for older days.
      *
@@ -4671,7 +4714,14 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $filtered = !empty($filters['page_id']) || !empty($filters['template']) || !empty($filters['include_bots']);
         $split = $filtered ? ['agg' => null, 'raw' => $range] : $this->splitRangeForAggregates($range, $filters);
         $merged = [];
-        if($split['raw']) {
+        // Only the channel report shows visitors and sessions. Counting distinct
+        // visitors is what makes these queries slow, so the others count views.
+        $metrics = array_flip($column === 'channel' ? ['views', 'uniques', 'sessions'] : ['views']);
+        if($split['raw'] && in_array($column, ['browser', 'device_type', 'os'], true)) {
+            foreach($this->getTechViews($split['raw'], $filters)[$column] as $value => $views) {
+                if((string) $value !== '') $merged[(string) $value] = ['views' => $views];
+            }
+        } else if($split['raw']) {
             $db = $this->wire('database');
             if($column === 'channel') {
                 $sql = "SELECT channel AS v, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(*) AS sessions
@@ -4686,18 +4736,19 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     $extra[] = $column . ' NOT IN (' . implode(',', $quoted) . ')';
                 }
                 $where = $this->buildWhere($filters, $split['raw'], $extra);
-                $sql = "SELECT {$column} AS v, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                $sql = "SELECT {$column} AS v, COUNT(*) AS views
                         FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']} GROUP BY {$column}";
                 $params = $where['params'];
             }
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
             foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
-                $merged[(string) $row['v']] = ['views' => (int) $row['views'], 'uniques' => (int) $row['uniques'], 'sessions' => (int) $row['sessions']];
+                $merged[(string) $row['v']] = array_map('intval', array_intersect_key($row, $metrics));
             }
         }
         if($split['agg']) {
             foreach($this->getAggregatedDimension($column, $split['agg']['start_date'], $split['agg']['end_date'], $excludeValues) as $value => $counts) {
+                $counts = array_intersect_key($counts, $metrics);
                 if(!isset($merged[$value])) { $merged[$value] = $counts; continue; }
                 foreach($counts as $metric => $n) $merged[$value][$metric] += $n;
             }
@@ -4707,7 +4758,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         foreach($aliases as $from => $to) {
             if(!isset($merged[$from])) continue;
             if($to !== '') {
-                if(!isset($merged[$to])) $merged[$to] = ['views' => 0, 'uniques' => 0, 'sessions' => 0];
+                if(!isset($merged[$to])) $merged[$to] = array_fill_keys(array_keys($metrics), 0);
                 foreach($merged[$from] as $metric => $n) $merged[$to][$metric] += $n;
             }
             unset($merged[$from]);
@@ -4715,7 +4766,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $rows = [];
         foreach($merged as $value => $counts) $rows[] = [$labelKey => (string) $value] + $counts;
         usort($rows, function($a, $b) use ($rankBy) {
-            return ($b[$rankBy] <=> $a[$rankBy]) ?: ($b['uniques'] <=> $a['uniques']);
+            return ($b[$rankBy] <=> $a[$rankBy]) ?: (($b['uniques'] ?? 0) <=> ($a['uniques'] ?? 0));
         });
         return array_slice($rows, 0, $limit);
     }
@@ -5183,14 +5234,16 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return $stored;
     }
 
+    /**
+     * @return bool False when the data could not be stored
+     */
     public function saveReportCache($key, array $data, $at = 0, $keepSeconds = 3600) {
         try {
-            $this->wire('cache')->saveFor(self::REPORT_CACHE_NS, (string) $key, [
+            return (bool) $this->wire('cache')->saveFor(self::REPORT_CACHE_NS, (string) $key, [
                 'at' => $at > 0 ? (int) $at : time(),
                 'v' => self::VERSION_INT,
                 'data' => $data,
             ], max(60, (int) $keepSeconds));
-            return true;
         } catch(\Throwable $e) {
             return false; // the dashboard works without the cache
         }
@@ -5206,22 +5259,38 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
     }
 
-    public function lockReportCache($name, $seconds = 120) {
+    /**
+     * Take a named lock without waiting. The database grants it atomically and
+     * releases it by itself when the request ends, also after a fatal error.
+     *
+     * @return bool False when another request holds the lock
+     */
+    public function lockReportCache($name) {
         try {
-            $cache = $this->wire('cache');
-            $until = (int) $cache->getFor(self::REPORT_CACHE_NS, 'lock.' . $name);
-            if($until > time()) return false;
-            $cache->saveFor(self::REPORT_CACHE_NS, 'lock.' . $name, time() + (int) $seconds, (int) $seconds);
+            $stmt = $this->wire('database')->prepare('SELECT GET_LOCK(:name, 0)');
+            $stmt->execute([':name' => $this->reportLockName($name)]);
+            $result = $stmt->fetchColumn();
+            return $result === null || $result === false || (int) $result === 1; // null: locks not supported
         } catch(\Throwable $e) {
+            return true; // without locks the work may be done twice, but it is done
         }
-        return true;
     }
 
     public function unlockReportCache($name) {
         try {
-            $this->wire('cache')->deleteFor(self::REPORT_CACHE_NS, 'lock.' . $name);
+            $stmt = $this->wire('database')->prepare('SELECT RELEASE_LOCK(:name)');
+            $stmt->execute([':name' => $this->reportLockName($name)]);
+            $stmt->fetchColumn();
         } catch(\Throwable $e) {
         }
+    }
+
+    /**
+     * Lock names are shared by the whole database server and limited to 64 characters.
+     */
+    protected function reportLockName($name) {
+        $config = $this->wire('config');
+        return 'pwna_' . md5((string) $config->dbName . '|' . (string) $config->tableSalt . '|' . (string) $config->userAuthSalt . '|' . $name);
     }
 
     public function getSummary($days = 30, array $filters = []) {
@@ -5698,6 +5767,153 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return ['steps' => $out, 'entered' => $entered];
     }
 
+    /**
+     * Most viewed pages from the raw hits.
+     *
+     * Ranks on narrow columns first, then counts distinct visitors/sessions for
+     * the ranked pages only, and reads title and path from one row per page.
+     * Doing all of it in one GROUP BY makes the database sort wide text columns
+     * for every page of the site.
+     */
+    protected function getRawTopPages(array $range, $limit, array $filters) {
+        $db = $this->wire('database');
+        $where = $this->buildWhere($filters, $range, ["status_code != 404"]);
+        $stmt = $db->prepare("SELECT page_id, IF(page_id > 0, '', path_hash) AS path_key, COUNT(*) AS views, MAX(id) AS last_id
+                FROM `" . self::HITS_TABLE . "`
+                WHERE {$where['sql']}
+                GROUP BY page_id, path_key
+                ORDER BY views DESC
+                LIMIT " . ((int) $limit + 200));
+        $stmt->execute($where['params']);
+        $ranked = [];
+        $lastViews = 0;
+        foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+            // Pages tied with the last one stay in: unique visitors decide between them.
+            if(count($ranked) >= $limit && (int) $row['views'] < $lastViews) break;
+            $lastViews = (int) $row['views'];
+            $ranked[(int) $row['page_id'] . ':' . $row['path_key']] = $row + ['uniques' => 0, 'sessions' => 0];
+        }
+        if(!$ranked) return [];
+
+        $ids = [];
+        $hashes = [];
+        foreach($ranked as $row) {
+            if((int) $row['page_id'] > 0) $ids[] = (int) $row['page_id'];
+            else $hashes[] = $db->quote((string) $row['path_key']);
+        }
+        $match = [];
+        if($ids) $match[] = 'page_id IN (' . implode(',', $ids) . ')';
+        if($hashes) $match[] = '(page_id = 0 AND path_hash IN (' . implode(',', $hashes) . '))';
+        $where = $this->buildWhere($filters, $range, ["status_code != 404", '(' . implode(' OR ', $match) . ')']);
+        $stmt = $db->prepare("SELECT page_id, IF(page_id > 0, '', path_hash) AS path_key,
+                       COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                FROM `" . self::HITS_TABLE . "`
+                WHERE {$where['sql']}
+                GROUP BY page_id, path_key");
+        $stmt->execute($where['params']);
+        foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+            $key = (int) $row['page_id'] . ':' . $row['path_key'];
+            if(!isset($ranked[$key])) continue;
+            $ranked[$key]['uniques'] = (int) $row['uniques'];
+            $ranked[$key]['sessions'] = (int) $row['sessions'];
+        }
+        $rows = array_values($ranked);
+        usort($rows, function($a, $b) {
+            return ((int) $b['views'] <=> (int) $a['views']) ?: ($b['uniques'] <=> $a['uniques']);
+        });
+        return $this->addPageLabels(array_slice($rows, 0, $limit));
+    }
+
+    /**
+     * Title, template and path of ranked pages, from the hit named by last_id.
+     */
+    protected function addPageLabels(array $rows) {
+        if(!$rows) return [];
+        $ids = array_map(function($row) { return (int) $row['last_id']; }, $rows);
+        $labels = [];
+        $stmt = $this->wire('database')->query("SELECT id, page_title, template, path, path_hash FROM `" . self::HITS_TABLE . "` WHERE id IN (" . implode(',', $ids) . ")");
+        foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) $labels[(int) $row['id']] = $row;
+        $out = [];
+        foreach($rows as $row) {
+            $label = $labels[(int) $row['last_id']] ?? ['page_title' => '', 'template' => '', 'path' => '', 'path_hash' => (string) $row['path_key']];
+            unset($label['id'], $row['last_id'], $row['path_key']);
+            $out[] = ['page_id' => (int) $row['page_id']] + $label + $row;
+        }
+        return $out;
+    }
+
+    /**
+     * One row per session (hits, active time, first and last page), as something
+     * to select FROM. Session quality, landing pages and exit pages all need the
+     * same grouping of the whole range, so within a request it is done once and
+     * kept in a temporary table. Where temporary tables are not available the
+     * same grouping is used as a subquery.
+     *
+     * @return array ['sql' => string, 'params' => array]
+     */
+    protected function getSessionSource(array $range, array $filters) {
+        $where = $this->buildWhere($filters, $range);
+        // "<hit id, zero-padded>:<page id>:<path hash if there is no page>". The
+        // smallest / largest of a session names its first / last page, without
+        // looking up every one of those hits again.
+        $edge = "CASE WHEN status_code <> 404 THEN CONCAT(LPAD(id, 20, '0'), ':', page_id, ':', IF(page_id > 0, '', path_hash)) END";
+        $select = "SELECT COUNT(*) AS hits, SUM(time_on_page) AS total_time, MIN({$edge}) AS first_hit, MAX({$edge}) AS last_hit
+                FROM `" . self::HITS_TABLE . "`
+                WHERE {$where['sql']}
+                GROUP BY session_hash";
+        $key = md5(json_encode($where));
+        if(isset($this->sessionSources[$key]) && time() - $this->sessionSources[$key]['at'] < 30) return $this->sessionSources[$key];
+        $source = ['sql' => "({$select})", 'params' => $where['params'], 'at' => time()];
+        if($this->sessionTempTables) {
+            $table = 'pwna_tmp_sessions_' . (count($this->sessionSources) + 1) . '_' . mt_rand(1000, 9999);
+            try {
+                $db = $this->wire('database');
+                $db->exec("CREATE TEMPORARY TABLE `{$table}` (
+                    `hits` INT UNSIGNED NOT NULL,
+                    `total_time` BIGINT UNSIGNED NOT NULL,
+                    `first_hit` VARCHAR(80) CHARACTER SET ascii NULL,
+                    `last_hit` VARCHAR(80) CHARACTER SET ascii NULL
+                ) ENGINE=InnoDB");
+                $stmt = $db->prepare("INSERT INTO `{$table}` (`hits`, `total_time`, `first_hit`, `last_hit`) {$select}");
+                $stmt->execute($where['params']);
+                // Reads may go to another connection (replica setups); then this fails here.
+                $db->query("SELECT 1 FROM `{$table}` LIMIT 1")->fetchAll();
+                $source = ['sql' => "`{$table}`", 'params' => [], 'at' => time()];
+            } catch(\Throwable $e) {
+                $this->sessionTempTables = false;
+            }
+        }
+        $this->sessionSources[$key] = $source;
+        return $source;
+    }
+
+    /**
+     * Pages on which sessions started (first_hit) or ended (last_hit).
+     */
+    protected function getSessionEdgePages($column, $days, $limit, array $filters) {
+        $column = $column === 'last_hit' ? 'last_hit' : 'first_hit';
+        $source = $this->getSessionSource($this->getDateRangeForDays($days), $filters);
+        $stmt = $this->wire('database')->prepare("SELECT SUBSTRING(s.{$column}, 22) AS page_key, COUNT(*) AS sessions, MAX(s.{$column}) AS last_hit
+                FROM {$source['sql']} AS s
+                WHERE s.{$column} IS NOT NULL
+                GROUP BY page_key
+                ORDER BY sessions DESC, last_hit DESC
+                LIMIT " . max(1, (int) $limit));
+        $stmt->execute($source['params']);
+        $found = [];
+        foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
+            [$pageId, $pathKey] = explode(':', (string) $row['page_key'], 2) + ['0', ''];
+            $found[] = ['page_id' => (int) $pageId, 'path_key' => $pathKey, 'sessions' => (int) $row['sessions'], 'last_id' => (int) ltrim(substr((string) $row['last_hit'], 0, 20), '0')];
+        }
+        $rows = $this->addPageLabels($found);
+        foreach($rows as &$row) {
+            unset($row['path_hash']);
+            $row = $this->normalizeAnalyticsRowForDisplay($row);
+        }
+        unset($row);
+        return $rows;
+    }
+
     public function getTopPages($days = 30, $limit = 15, array $filters = []) {
         $limit = max(1, (int) $limit);
         $split = $this->splitRangeForAggregates($this->getDateRangeForDays($days), $filters);
@@ -5717,19 +5933,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 }
             }
         };
-        if($split['raw']) {
-            $where = $this->buildWhere($filters, $split['raw'], ["status_code != 404"]);
-            $sql = "SELECT MAX(page_id) AS page_id, MAX(page_title) AS page_title, MAX(template) AS template, MAX(path) AS path, MAX(path_hash) AS path_hash,
-                           COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
-                    FROM `" . self::HITS_TABLE . "`
-                    WHERE {$where['sql']}
-                    {$group}
-                    ORDER BY views DESC, uniques DESC
-                    LIMIT " . (int) $fetch;
-            $stmt = $this->wire('database')->prepare($sql);
-            $stmt->execute($where['params']);
-            $collect($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: []);
-        }
+        if($split['raw']) $collect($this->getRawTopPages($split['raw'], $fetch, $filters));
         if($split['agg']) {
             $where = "`day` >= :s AND `day` <= :e AND `template` <> '404'";
             $params = [':s' => $split['agg']['start_date'], ':e' => $split['agg']['end_date']];
@@ -5803,66 +6007,23 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     public function getTopLandingPages($days = 30, $limit = 10, array $filters = []) {
-        $range = $this->getDateRangeForDays($days);
-        $where = $this->buildWhere($filters, $range, ["status_code != 404"]);
-        $sql = "SELECT MAX(h.page_id) AS page_id, MAX(h.page_title) AS page_title, MAX(h.template) AS template, MAX(h.path) AS path,
-                       COUNT(*) AS sessions
-                FROM `" . self::HITS_TABLE . "` AS h
-                INNER JOIN (
-                    SELECT MIN(id) AS hit_id
-                    FROM `" . self::HITS_TABLE . "`
-                    WHERE {$where['sql']}
-                    GROUP BY session_hash
-                ) AS first_hits ON first_hits.hit_id = h.id
-                GROUP BY CASE WHEN h.page_id > 0 THEN CONCAT('page:', h.page_id) ELSE CONCAT('path:', h.path_hash) END
-                ORDER BY sessions DESC
-                LIMIT " . (int) $limit;
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
-        foreach($rows as &$row) $row = $this->normalizeAnalyticsRowForDisplay($row);
-        unset($row);
-        return $rows;
+        return $this->getSessionEdgePages('first_hit', $days, $limit, $filters);
     }
 
     public function getTopExitPages($days = 30, $limit = 10, array $filters = []) {
-        $range = $this->getDateRangeForDays($days);
-        $where = $this->buildWhere($filters, $range, ["status_code != 404"]);
-        $sql = "SELECT MAX(h.page_id) AS page_id, MAX(h.page_title) AS page_title, MAX(h.template) AS template, MAX(h.path) AS path,
-                       COUNT(*) AS sessions
-                FROM `" . self::HITS_TABLE . "` AS h
-                INNER JOIN (
-                    SELECT MAX(id) AS hit_id
-                    FROM `" . self::HITS_TABLE . "`
-                    WHERE {$where['sql']}
-                    GROUP BY session_hash
-                ) AS last_hits ON last_hits.hit_id = h.id
-                GROUP BY CASE WHEN h.page_id > 0 THEN CONCAT('page:', h.page_id) ELSE CONCAT('path:', h.path_hash) END
-                ORDER BY sessions DESC
-                LIMIT " . (int) $limit;
-        $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
-        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
-        foreach($rows as &$row) $row = $this->normalizeAnalyticsRowForDisplay($row);
-        unset($row);
-        return $rows;
+        return $this->getSessionEdgePages('last_hit', $days, $limit, $filters);
     }
 
     public function getSessionQuality($days = 30, array $filters = []) {
         $range = $this->getDateRangeForDays($days);
-        $where = $this->buildWhere($filters, $range);
+        $source = $this->getSessionSource($range, $filters);
         $sql = "SELECT COUNT(*) AS total_sessions,
-                       SUM(CASE WHEN hits_per_session = 1 THEN 1 ELSE 0 END) AS single_page_sessions,
-                       AVG(hits_per_session) AS avg_pages_per_session,
+                       SUM(CASE WHEN hits = 1 THEN 1 ELSE 0 END) AS single_page_sessions,
+                       AVG(hits) AS avg_pages_per_session,
                        AVG(CASE WHEN total_time > 0 THEN total_time ELSE NULL END) AS avg_time_on_page
-                FROM (
-                    SELECT session_hash, COUNT(*) AS hits_per_session, SUM(time_on_page) AS total_time
-                    FROM `" . self::HITS_TABLE . "`
-                    WHERE {$where['sql']}
-                    GROUP BY session_hash
-                ) AS t";
+                FROM {$source['sql']} AS s";
         $stmt = $this->wire('database')->prepare($sql);
-        $stmt->execute($where['params']);
+        $stmt->execute($source['params']);
         $row = $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
         $total = (int) ($row['total_sessions'] ?? 0);
         $single = (int) ($row['single_page_sessions'] ?? 0);
@@ -6104,16 +6265,16 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $out = ['rows' => [], 'bot_hits' => 0, 'human_hits' => 0];
         $byReason = [];
         try {
-            $stmt = $db->prepare("SELECT `is_bot`, `bot_reason`, COUNT(*) AS hits, COUNT(DISTINCT `session_hash`) AS sessions
+            $stmt = $db->prepare("SELECT COUNT(*) FROM `" . self::HITS_TABLE . "`
+                WHERE `created_at` >= :start AND `created_at` <= :end AND `is_bot` = 0");
+            $stmt->execute($params);
+            $out['human_hits'] = (int) $stmt->fetchColumn();
+            $stmt = $db->prepare("SELECT `bot_reason`, COUNT(*) AS hits, COUNT(DISTINCT `session_hash`) AS sessions
                 FROM `" . self::HITS_TABLE . "`
-                WHERE `created_at` >= :start AND `created_at` <= :end
-                GROUP BY `is_bot`, `bot_reason`");
+                WHERE `created_at` >= :start AND `created_at` <= :end AND `is_bot` <> 0
+                GROUP BY `bot_reason`");
             $stmt->execute($params);
             foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $r) {
-                if((int) $r['is_bot'] === 0) {
-                    $out['human_hits'] += (int) $r['hits'];
-                    continue;
-                }
                 $reason = (string) $r['bot_reason'];
                 $byReason[$reason] = ['hits' => (int) $r['hits'], 'sessions' => (int) $r['sessions'], 'events' => 0];
                 $out['bot_hits'] += (int) $r['hits'];
@@ -6386,8 +6547,13 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     public function getDateRangeBetween($fromDate, $toDate, $fallbackDays = 30) {
         $fromDate = trim((string) $fromDate);
         $toDate = trim((string) $toDate);
-        $validFrom = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromDate) ? $fromDate : '';
-        $validTo = preg_match('/^\d{4}-\d{2}-\d{2}$/', $toDate) ? $toDate : '';
+        // "2026-99-99" looks like a date, but the database would compare it as text
+        // and read the whole table.
+        $isDate = function($value) {
+            return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+        };
+        $validFrom = $isDate($fromDate) ? $fromDate : '';
+        $validTo = $isDate($toDate) ? $toDate : '';
         if($validFrom === '' && $validTo === '') return $this->getDateRangeForDays((int) $fallbackDays);
         if($validFrom === '' && $validTo !== '') $validFrom = $validTo;
         if($validTo === '' && $validFrom !== '') $validTo = $validFrom;
@@ -7366,9 +7532,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $html .= '<line x1="' . $padX . '" y1="' . $padY . '" x2="' . $padX . '" y2="' . ($padY + $plotHeight) . '" class="pwna-axis" />';
         for($i = 0; $i <= 4; $i++) {
             $v = (int) round(($max / 4) * $i);
+            $axisLabel = ($i > 0 && $v === (int) round(($max / 4) * ($i - 1))) ? '' : $v; // few views: write a repeated number once
             $y = $padY + $plotHeight - (($v / $max) * $plotHeight);
             $html .= '<line x1="' . $padX . '" y1="' . round($y, 2) . '" x2="' . ($padX + $plotWidth) . '" y2="' . round($y, 2) . '" class="pwna-grid" />';
-            $html .= '<text x="8" y="' . (round($y, 2) + 4) . '" class="pwna-label">' . $v . '</text>';
+            $html .= '<text x="8" y="' . (round($y, 2) + 4) . '" class="pwna-label">' . $axisLabel . '</text>';
         }
         $html .= '<polyline fill="none" class="pwna-line-compare" points="' . implode(' ', $comparePoints) . '" />';
         $html .= '<polyline fill="none" class="pwna-line" points="' . implode(' ', $primaryPoints) . '" />';
@@ -7428,9 +7595,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $html .= '<line x1="' . $padX . '" y1="' . $padY . '" x2="' . $padX . '" y2="' . ($padY + $plotHeight) . '" class="pwna-axis" />';
         for($i = 0; $i <= 4; $i++) {
             $v = (int) round(($max / 4) * $i);
+            $axisLabel = ($i > 0 && $v === (int) round(($max / 4) * ($i - 1))) ? '' : $v; // few views: write a repeated number once
             $y = $padY + $plotHeight - (($v / $max) * $plotHeight);
             $html .= '<line x1="' . $padX . '" y1="' . round($y, 2) . '" x2="' . ($padX + $plotWidth) . '" y2="' . round($y, 2) . '" class="pwna-grid" data-pwna-grid="' . $i . '" />';
-            $html .= '<text x="8" y="' . (round($y, 2) + 4) . '" class="pwna-label" data-pwna-grid-label="' . $i . '">' . $v . '</text>';
+            $html .= '<text x="8" y="' . (round($y, 2) + 4) . '" class="pwna-label" data-pwna-grid-label="' . $i . '">' . $axisLabel . '</text>';
         }
         $html .= '<polyline fill="none" class="pwna-line" points="' . implode(' ', $points) . '" />';
         $html .= implode('', $circles);

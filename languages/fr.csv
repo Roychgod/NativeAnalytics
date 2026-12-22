@@ -380,6 +380,7 @@ Events:,"Événements :",,site/modules/NativeAnalytics/NativeAnalytics.module.ph
 "Open full analytics dashboard:","Ouvrir le tableau de bord d'analyse complet :",,site/modules/NativeAnalytics/NativeAnalytics.module.php,2ee43df9736ec7ade71d1f92e0c4d8bc
 "Leave this field empty","Laissez ce champ vide",,site/modules/NativeAnalytics/NativeAnalytics.module.php,7a48423600a8de29f11cbb04c8e23fb5
 "NativeAnalytics is not available.","NativeAnalytics n'est pas disponible.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4733586019d3a3cb2a87ad1befef550c
+Loading…,Chargement…,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5f02f05c744a0f875aebb8625ae1486f
 "Traffic trend","Évolution du trafic",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f5aa2489764c6e4f92018333abc6c5ce
 "Daily totals for the selected period.","Totaux quotidiens pour la période sélectionnée.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fb43a8e8a8bd9d81044e122e6ce895b0
 "Traffic trend by day","Évolution du trafic par jour",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fc98d63b1f0227283d9f7513d10d1b58
@@ -439,6 +440,8 @@ Updating…,"Mise à jour…",,site/modules/NativeAnalytics/ProcessNativeAnalyti
 "Newer data is ready.","Des données plus récentes sont prêtes.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6f452efaa801fa49ef4f3ee00b579473
 "Show it",Afficher,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5353f85418e981ea1a2fec50048ab445
 "Update failed","Échec de la mise à jour",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d7d82d9c1d7f68064d14e673d53eb19
+"This tab could not be loaded.","Cet onglet n'a pas pu être chargé.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d660e13d4545b0862a5112632710c384
+"Try again",Réessayer,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f915a95e609bbd517a8a1e7bdcceef37
 "ZipArchive is required for DOCX export.","ZipArchive est requis pour l'export DOCX.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,699166913c380279b019fdad1ba9a5be
 "NativeAnalytics report","Rapport NativeAnalytics",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b031110b18d9d3b0c5bdea2a332bbbdf
 Generated:,"Généré le :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8b6fdd5b434d04ce300ef90054532431
@@ -450,6 +453,7 @@ Views:,"Vues :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,
 Sessions:,"Sessions :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,eb4648f31fb568ed490c3eec49a4521a
 "Avg pages / session:","Pages / session en moy. :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cddb1e0d83e62585f1d13e5ea25fa370
 "Single-page rate:","Taux de page unique :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9bdacd71a5ba73c1be568abf76bebb05
+"404 hits","Erreurs 404",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f390d33b6febe967bcb04cd439593e74
 "Tracked actions:","Actions suivies :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4b5873f34b5dbe419d51856efb8f4e6b
 "Action sessions:","Sessions avec actions :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b53726bbf38ff1c012ac2b6f23a30881
 Comparison,Comparaison,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f6c0e3a1c3cfabd32ae8d3ae741fcf0a
@@ -498,6 +502,7 @@ From,Du,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5da618e8
 To,Au,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e12167aa0a7698e6ebc92b4ce3909b53
 "Page ID","ID de la page",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,30722aa4ee66bd5b06a4abe892c9e963
 "Find page","Rechercher une page",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,86729bbd6da53adc45e47d4f90f86c82
+"Title, path or ID","Titre, chemin ou ID",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a99a7f4961f0de3df0412c1057c0dc55
 Template,Gabarit,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,278c491bdd8a53618c149c4ac790da34
 "All templates","Tous les gabarits",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d4e3a3afd7f0073d8b3967cf2995edc9
 Apply,Appliquer,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9639e32cab248434a17ab32237cb3b71
@@ -555,7 +560,6 @@ System,Système,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,
 "Event group:","Groupe d'événements :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b2b039a2547a6bacdce6abf805207236
 "Event name:","Nom de l'événement :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b502be044a081c18edeeab5c8cc3fdb2
 "Important CTA click","Clic sur un CTA important",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aa58e1a7445ef4db3111dfa47b5bdcb7
-"Event name: your","Nom de l'événement : votre",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,92c66f3d9f89553bb7ef6edaabf48d83
 "Thank-you page","Page de remerciement",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,259ae024ef8d78ad8b00e713813608ae
 "Goal type: Page/path based","Type d'objectif : basé sur une page/un chemin",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5bc328ad6a61b64416f6bea6f5f512ff
 "Page/path contains:","La page/le chemin contient :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,30a12fa6e7f1f7e0b71eadb9ed3381c8
@@ -576,8 +580,11 @@ System,Système,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,
 "Daily goal completions for active goals in the selected period.","Objectifs atteints par jour pour les objectifs actifs sur la période sélectionnée.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3ce72314ca39b4a23c5a111f320bbc1c
 "Goal conversions by day","Conversions d'objectifs par jour",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fb30af1fa36226dafc8a93b9e68903ea
 "Untitled goal","Objectif sans titre",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,af255ada15ed3744bb4f55a69844651b
+(inactive),(inactif),,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,19c7e771eb67fc62eb232c98c501c699
+Page/path,Page/chemin,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7b59a5efce3ec37fc73dcd1ed044cd36
 Event,Événement,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a4ecfc70574394990cf17bd83df499f7
-"% of","% des",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2a98cb3dfc20fa34abc9e072ab44d89f
+"% of unique visitors","% des visiteurs uniques",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,123d606952af66d77bfd581d88af6a91
+"% of sessions","% des sessions",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ea9845c78f5f5e5622cb04a2babe53b1
 "No goals configured yet.","Aucun objectif n'est encore configuré.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f9d0447b39c0523fa1d711de79cd48c3
 "Path contains","Le chemin contient",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e96e21cafb4d1ac66c5eb0b9a7452575
 "No page/path rule yet","Pas encore de règle de page/chemin",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,589b1305bbd429ad274ed28ebf336217
@@ -596,8 +603,11 @@ Event,Événement,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.ph
 "Save & run funnel","Enregistrer et lancer l'entonnoir",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f79bcdf6e5e14f21209a86ccf3eb177a
 "Add at least two steps above to build a funnel.","Ajoutez au moins deux étapes ci-dessus pour créer un entonnoir.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,aae0b6cadaebbd6006466653001b238b
 "No sessions matched the first step in this date range. Check the paths against your Top pages, and remember paths are stored without query strings when that option is enabled.","Aucune session n'a correspondu à la première étape sur cette période. Comparez les chemins avec vos pages les plus vues et notez que les chemins sont enregistrés sans chaînes de requête lorsque cette option est activée.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,9b4a0841bea2ae9590d7dcf267dd56ac
+event,événement,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4119639092e62c55ea8be348e4d9260d
+page,page,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,71860c77c6745379b0d44304d66b6a13
 "sessions ·","sessions ·",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bc96d947149ee8498956a9624d924d62
 "% of start","% du départ",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,095089e7e44901be0d3461fd5b5ede70
+"%1$s%% continued from previous · %2$s dropped off","%1$s%% ont continué depuis la précédente · %2$s abandons",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d279157d1e77c61a3f251b84991342fc
 "Overall completion:","Achèvement global :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f8c9ba210cc16d72cba2f4b330968a9a
 "of the",des,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,30411b7aef3e6c5c62611fa63e5c95be
 "sessions that entered step 1 reached the final step.","sessions entrées à l'étape 1 ont atteint la dernière étape.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3ca94a0d87c9f11e6a31410120564750
@@ -608,7 +618,6 @@ Drop-off,Abandon,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php
 "You need the nativeanalytics-manage permission to create or edit goals.","Vous avez besoin de la permission nativeanalytics-manage pour créer ou modifier des objectifs.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,805e9d5f9b01d3d7fc2739f9075fbc33
 "Create goals from existing NativeAnalytics events or from thank-you / confirmation page paths. Use the quick setup and recent tracked values to avoid typing when possible. You can still type custom values into every field.","Créez des objectifs à partir d'événements NativeAnalytics existants ou de chemins de pages de remerciement / confirmation. Utilisez la configuration rapide et les valeurs récemment suivies pour limiter la saisie. Vous pouvez toujours saisir des valeurs personnalisées dans chaque champ.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2140cf389a785dab2cccbaa6260e4d25
 "Create a new goal","Créer un nouvel objectif",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,fc4b2da87822c5242fb71f1d2f5ec899
-(inactive),(inactif),,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,19c7e771eb67fc62eb232c98c501c699
 "1. Goal basics","1. Bases de l'objectif",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d24344bcef2737cafdc0138295397e60
 "Goal name","Nom de l'objectif",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5ba6904746dbbe6c4331cc3a6a1aa592
 "Contact form submitted","Formulaire de contact envoyé",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,637b3671b529ac560746d3aa34860af6
@@ -656,6 +665,7 @@ Active,Actif,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4d3
 "Select from recent traffic...","Sélectionner dans le trafic récent...",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,605bd8d37ceb8050ef46b86d1cf94453
 "No recent page paths found in the selected range yet","Aucun chemin de page récent pour l'instant sur la période sélectionnée",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,8b0862960d74264ad504d82e74f98105
 "Useful for confirmation pages. The path field below remains editable for custom contains matching.","Pratique pour les pages de confirmation. Le champ de chemin ci-dessous reste modifiable pour une correspondance personnalisée.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,24564a57968e9008e403027ebde5e861
+"Delete this goal? Existing analytics data is not deleted.","Supprimer cet objectif ? Les données d'analyse existantes ne sont pas supprimées.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5447e17b5975e27165d3238f6fcd8526
 "Delete goal","Supprimer l'objectif",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,dcdb36da4b7ad37564c24eaba7cb078f
 "Compare periods","Comparer des périodes",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,79350c7719553750082565bdb1d59b85
 "Use the compare filters above to choose the main date range and the comparison mode for this tab.","Utilisez les filtres de comparaison ci-dessus pour choisir la période principale et le mode de comparaison de cet onglet.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cc366c444b51081a8295ce343888f242
@@ -667,10 +677,10 @@ Active,Actif,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4d3
 "Comparison summary","Résumé de la comparaison",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a7d763fd409e54d19d27f2c5097ce405
 "Avg pages / session","Pages / session en moy.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,45a0ad6ad4155b4f2287ad6264861771
 "Single-page rate","Taux de page unique",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3d5a3b46806749c5579997a2924863c6
-"404 hits","Erreurs 404",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f390d33b6febe967bcb04cd439593e74
 Comparison:,"Comparaison :",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0a8cb62da107b057db5ac48f2b1f15f3
 Change,Variation,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f4ec5f57bd4d31b803312d873be40da9
 Metric,Indicateur,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,216ab40cda5c7c00ff42a4efb1827d89
+new,nouveau,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,22af645d1859cb5ca6da0c484f1f37ea
 "Rebuild today","Reconstruire aujourd'hui",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f951153313559e54b719e8f86f6ca09b
 "Recalculates today's daily summary from raw tracked hits. Useful after testing or when you want to refresh today's totals immediately.","Recalcule le résumé quotidien d'aujourd'hui à partir des visites brutes. Utile après des tests ou pour actualiser immédiatement les totaux du jour.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,6d81ac0808166143c9c12d88aa8d10a2
 "Rebuild yesterday","Reconstruire hier",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,679b1be2be3470556f1a461a3855ff79
@@ -688,15 +698,19 @@ Metric,Indicateur,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.ph
 Maintenance,Maintenance,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,10d0de28911c5f66463b9c8783f8148a
 "Danger zone","Zone de danger",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,ea0626ac5a3e147e86c2af31170887bc
 "Reset analytics data permanently deletes all tracked page views, sessions, daily aggregates, goal aggregates and engagement events. Goal definitions stay intact. Module settings and dashboard pages stay intact.","La réinitialisation des données d'analyse supprime définitivement toutes les pages vues, sessions, agrégats quotidiens, agrégats d'objectifs et événements d'engagement suivis. Les définitions d'objectifs sont conservées. Les réglages du module et les pages du tableau de bord sont conservés.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,daad88d57e8bd8d250652b96a200c726
+"Are you sure you want to reset all analytics data? This cannot be undone.","Voulez-vous vraiment réinitialiser toutes les données d'analyse ? Cette action est irréversible.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,21c6697a6612820eda819dce12f01289
 "Reset analytics data","Réinitialiser les données d'analyse",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,cee74a3099346bab3f72f511dd9c816f
 "Avg active time / session","Temps actif / session en moy.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,853bc2559fbc4127c2dc82faf2ce207c
 "Current visitors","Visiteurs actuels",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,65258085a71e61aac8381025a1f6bc88
 "Active in the last %d minutes.","Actifs au cours des %d dernières minutes.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f7d534810306be7f38278755b19240e7
 "No active visitors right now.","Aucun visiteur actif pour le moment.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,37b42f82d177f2ff319cdca72518d358
+"Block this IP from future tracking? This will silently drop all requests from this visitor.","Bloquer cette IP pour le suivi à venir ? Toutes les requêtes de ce visiteur seront ignorées sans avertissement.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e868fd18fd4b408fc59de328085f1429
 "Block this visitor IP","Bloquer l'IP de ce visiteur",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d38834274dc8550d4a71efee51372468
 Block,Bloquer,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,e1e4c8c9ccd9fc39c391da4bcd093fb2
 "Last seen","Vu pour la dernière fois",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,55d95901560108d4e26d394794dd5e14
 "No data yet.","Pas encore de données.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2ad26ed3fcd05ffc1b00fdaf4f2dacb2
+"No results match your search.","Aucun résultat ne correspond à votre recherche.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,857684ad3e5e7e8863355ed451624f30
+"Filter this table…","Filtrer ce tableau…",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a376172d5f98c0f73220efa20d5f8850
 "Live · updated just now","En direct · mis à jour à l'instant",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0348265485541da62bf6bdb21d423832
 "Updated just now","Mis à jour à l'instant",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,1273a212ba343c5abcdd4a7ba190f313
 "Paused (tab hidden)","En pause (onglet masqué)",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,37e2e094a742e36fcb60d9a7658f2461
@@ -708,6 +722,7 @@ Previous,Précédente,,site/modules/NativeAnalytics/ProcessNativeAnalytics.modul
 Current,Actuelle,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,222a267cc5778206b253be35ee3ddab5
 "Growing pages","Pages en hausse",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,3a5548459fb3938f54a0037125f1862c
 "Pages without visits","Pages sans visites",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,5cd33afc2e3385864abf111ef0e47a95
+"%1$s of %2$s published pages had no visits in this period.","%1$s pages publiées sur %2$s n'ont reçu aucune visite pendant cette période.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,d4245eb743543ac41048a51980556be2
 "Showing the %d most recently modified.","Affichage des %d dernières modifiées.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,89b92a45c4e5a1ac483ac8af5bc37e2a
 "Every published page created before this period was visited at least once.","Toutes les pages publiées créées avant cette période ont été visitées au moins une fois.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a334b1ce7df7c9ed77487c7fe789afea
 "Only the 5,000 most recently modified pages were checked.","Seules les 5 000 pages les plus récemment modifiées ont été vérifiées.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2f572c2325bb0f26986614796974e6cd
@@ -717,7 +732,10 @@ Edit,Modifier,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,7d
 "Bot traffic","Trafic des bots",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,0a0f9a977a2d7f5f88445fed6dad1663
 "Detection reason","Motif de détection",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,52d7100b01793322bb8e3c6ee33221bd
 Pageviews,"Pages vues",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,2c424ca1398cffa9a0715608d94118b4
+"%1$s flagged pageviews in this period (%2$s %% of recorded pageviews). These are kept for review but excluded from all reports.","Pages vues marquées pendant cette période : %1$s (%2$s %% des pages vues enregistrées). Elles sont conservées pour examen mais exclues de tous les rapports.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,b46de3b5ce0f5d4b79f469be56adcc20
 "No flagged bot traffic in this period. Known crawlers are filtered before they are recorded and are not counted here.","Aucun trafic de bots marqué sur cette période. Les robots d'indexation connus sont filtrés avant l'enregistrement et ne sont pas comptés ici.",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,62f6c83a3859d5ba1d35000aab2c66d8
+Copied,Copié,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,a588b1abc58b8b758c4b34b69b9e10bb
+"Copying failed","Échec de la copie",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,be068a088fcf884924dc564e834ee9ed
 Contact,Contact,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,bbaff12800505b22a853e8b7f4eb6a22
 Demo,Démo,,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,f0258b6685684c113bad94d91b8fa02a
 "Use these examples and the generator below when you want custom CTA buttons or other important actions to appear in the","Utilisez ces exemples et le générateur ci-dessous lorsque vous voulez que des boutons CTA personnalisés ou d'autres actions importantes apparaissent dans",,site/modules/NativeAnalytics/ProcessNativeAnalytics.module.php,4ce9ef15467ac3bcaead2e34eb87614b

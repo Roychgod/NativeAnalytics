@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.47** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.51** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -39,15 +39,22 @@ The installer checks all of this first. If a requirement is missing, nothing is 
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.47
+## Latest release: 1.0.51
 
-- **The dashboard opens at once on busy sites.** Computed reports are cached per range and filter (default 5 minutes). Older data is shown immediately with its time and renewed in the background; "Refresh now" always computes fresh data. Setting: *Data retention & performance → Dashboard data cache (minutes)*.
-- Live updates no longer recompute the totals of the whole range every 10 seconds — at most once a minute; current visitors stay live.
-- Fix: translated screens showed `&#039;` instead of apostrophes (French, Italian), and `&middot;` / `&amp;` appeared literally.
+- Fix: funnel percentages (100 % was shown as 1 %).
+- Same number format on all tabs, cleaner chart axis, more translated texts.
+- Consistent number format on the dashboard cards; remaining English texts translated.
+- Loading a tab no longer makes other admin requests wait (PHP session lock).
 
-## Previous release: 1.0.46
+## Previous release: 1.0.48
 
-- Three more bundled translations: Español, Français, Italiano — next to Slovenščina, Deutsch and Hrvatski, installed automatically into the matching site language.
+- **Faster dashboard without relying on the cache.** Only the open tab is computed, and the slowest reports (top pages, session quality, landing/exit pages, browsers/devices/OS, referrers) were rewritten.
+- Fix: a failed cache write could make the page reload repeatedly.
+- Live updates request range totals at most once a minute, independently of the cache setting.
+
+## Release 1.0.47
+
+- Dashboard data cache (*Data retention & performance → Dashboard data cache (minutes)*), lighter live updates, and a fix for double-encoded text on translated screens.
 
 Full history: [CHANGELOG.md](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md)
 

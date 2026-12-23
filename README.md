@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.51** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.52** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -39,18 +39,25 @@ The installer checks all of this first. If a requirement is missing, nothing is 
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.51
+## Latest release: 1.0.52
+
+- **Faster reports on large sites.** Measured on a test site with about 1 million page views (30-day range, nothing cached): all dashboard reports together took 46 s in 1.0.51 and take 13.5 s now. The numbers are the same as before - every report was compared with 1.0.51 on the same data.
+- A new index on the hits table answers the summary, top pages, templates and the session reports (session quality, landing and exit pages) without reading the full rows.
+- Days that are closed (older than yesterday) come from the daily totals that the module already keeps: the daily chart, browsers, devices, operating systems and referrers no longer count those days again from the raw hits.
+- Visitor and session identifiers are compared byte by byte, which is faster and exact.
+- The session reports may use more memory for their temporary table while they run (up to 256 MB, restored afterwards) instead of writing it to disk.
+- Referrers with the same number of views are listed in alphabetical order.
+
+Most of these changes were proposed, written and measured by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/) - thank you.
+
+**Upgrade note:** the new index is built once during the upgrade. On a hits table with a million rows this took about 7 seconds on the test server and it needs about 20 % more disk space for that table. Small sites will not notice it.
+
+## Previous release: 1.0.51
 
 - Fix: funnel percentages (100 % was shown as 1 %).
 - Same number format on all tabs, cleaner chart axis, more translated texts.
 - Consistent number format on the dashboard cards; remaining English texts translated.
 - Loading a tab no longer makes other admin requests wait (PHP session lock).
-
-## Previous release: 1.0.48
-
-- **Faster dashboard without relying on the cache.** Only the open tab is computed, and the slowest reports (top pages, session quality, landing/exit pages, browsers/devices/OS, referrers) were rewritten.
-- Fix: a failed cache write could make the page reload repeatedly.
-- Live updates request range totals at most once a minute, independently of the cache setting.
 
 ## Release 1.0.47
 

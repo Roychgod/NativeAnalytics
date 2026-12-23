@@ -4,9 +4,10 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.51';
+    const VERSION = '1.0.52';
     /** Same version as the integer used in module info. Read from code, never from the module info cache. */
-    const VERSION_INT = 1051;
+    const VERSION_INT = 1052;
+    const OVERVIEW_INDEX = 'pwna_overview_cover';
     /** Bump when the bundled translation files in /languages/ change. */
     const TRANSLATIONS_VERSION = 6;
 
@@ -48,6 +49,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
     /** @var string|null Request cache for getAggregateBoundaryDay(). */
     protected $aggregateBoundaryDay = null;
+    protected $overviewCoverAvailable = null;
 
     protected $defaults = [
         'schemaCheckedVersion' => 0,
@@ -134,7 +136,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1051,
+            'version' => 1052,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
@@ -1217,6 +1219,15 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // `is_bot = 0` over a `created_at` range. Equality column first, range
         // second is the optimal order for that access pattern.
         if(!$this->ensureIndex(self::HITS_TABLE, 'bot_created', '`is_bot`, `created_at`')) $schemaOk = false;
+        // Covers the unfiltered Overview reports (summary, top pages, templates,
+        // sessions), so they are answered from the index instead of the wide rows.
+        if($this->ensureIndex(self::HITS_TABLE, self::OVERVIEW_INDEX, '`is_bot`, `created_at`, `status_code`, `created_date`, `page_id`, `path_hash`, `visitor_hash`, `session_hash`, `time_on_page`, `template`')) {
+            // Narrower predecessor from development builds; the wider index replaces it.
+            $this->dropIndex(self::HITS_TABLE, 'pwna_summary_cover');
+        } else {
+            $schemaOk = false;
+        }
+        $this->overviewCoverAvailable = null;
         // Serves the ip_excessive bot rule (GROUP BY ip_hash, created_date,
         // created_hour) and the IP-based 404/suspicious-path cleanup deletes.
         // The hits table previously had no ip_hash index at all.
@@ -1439,6 +1450,38 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             }
         }
         return $ok;
+    }
+
+    protected function dropIndex($table, $name) {
+        $table = preg_replace('/[^a-zA-Z0-9_]+/', '', (string) $table);
+        $name = preg_replace('/[^a-zA-Z0-9_]+/', '', (string) $name);
+        if($table === '' || $name === '') return;
+        try {
+            $db = $this->wire('database');
+            $stmt = $db->prepare("SHOW INDEX FROM `{$table}` WHERE Key_name = :name");
+            $stmt->execute([':name' => $name]);
+            if($stmt->fetch(\PDO::FETCH_ASSOC)) $db->exec("ALTER TABLE `{$table}` DROP KEY `{$name}`");
+        } catch(\Throwable $e) {
+            $this->wire('log')->save('native-analytics', 'Index drop failed for ' . $table . '.' . $name . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Index hint for reports over human hits in a date range. Without the hint
+     * MySQL often picks a narrow date index and then reads every wide row.
+     * Bot-inclusive reports cannot use it (is_bot leads the index); page and
+     * template filters have better indexes of their own.
+     */
+    protected function overviewIndexHint(array $filters) {
+        if(!empty($filters['include_bots']) || !empty($filters['page_id']) || !empty($filters['template'])) return '';
+        if($this->overviewCoverAvailable === null) {
+            try {
+                $this->overviewCoverAvailable = (bool) $this->wire('database')->query("SHOW INDEX FROM `" . self::HITS_TABLE . "` WHERE Key_name = '" . self::OVERVIEW_INDEX . "'")->fetchColumn();
+            } catch(\Throwable $e) {
+                $this->overviewCoverAvailable = false;
+            }
+        }
+        return $this->overviewCoverAvailable ? ' FORCE INDEX (`' . self::OVERVIEW_INDEX . '`)' : '';
     }
 
     protected function ensureIndex($table, $name, $columns) {
@@ -4713,6 +4756,25 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $range = $this->getDateRangeForDays($days);
         $filtered = !empty($filters['page_id']) || !empty($filters['template']) || !empty($filters['include_bots']);
         $split = $filtered ? ['agg' => null, 'raw' => $range] : $this->splitRangeForAggregates($range, $filters);
+        // Views add up across days, so closed days can come from the daily rollups.
+        // (Channels also show visitors, which cannot be added up, so they stay raw.)
+        if(!$filtered && in_array($column, ['browser', 'device_type', 'os', 'referrer_host'], true) && $split['raw']) {
+            $first = max($split['raw']['start_date'], $this->getOldestRawHitDay());
+            $last = min($split['raw']['end_date'], date('Y-m-d', strtotime('-2 days')));
+            if($first <= $last) {
+                $stmt = $this->wire('database')->prepare("SELECT DISTINCT day FROM `" . self::DIMS_TABLE . "` WHERE dim = ? AND day BETWEEN ? AND ? ORDER BY day");
+                $stmt->execute([$column, $first, $last]);
+                $next = $first;
+                foreach($stmt->fetchAll(\PDO::FETCH_COLUMN) as $day) {
+                    if($day !== $next) break;
+                    $next = date('Y-m-d', strtotime($next . ' +1 day'));
+                }
+                if($next !== $first) {
+                    $split['agg'] = $this->getDateRangeBetween($split['agg']['start_date'] ?? $first, date('Y-m-d', strtotime($next . ' -1 day')));
+                    $split['raw'] = $next > $split['raw']['end_date'] ? null : $this->getDateRangeBetween($next, $split['raw']['end_date']);
+                }
+            }
+        }
         $merged = [];
         // Only the channel report shows visitors and sessions. Counting distinct
         // visitors is what makes these queries slow, so the others count views.
@@ -4724,7 +4786,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         } else if($split['raw']) {
             $db = $this->wire('database');
             if($column === 'channel') {
-                $sql = "SELECT channel AS v, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(*) AS sessions
+                $sql = "SELECT channel AS v, COUNT(*) AS views, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(*) AS sessions
                         FROM `" . self::ATTRIBUTION_TABLE . "`
                         WHERE created_at >= :start AND created_at <= :end" . (empty($filters['include_bots']) ? ' AND is_bot = 0' : '') . "
                         GROUP BY channel";
@@ -4765,8 +4827,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
         $rows = [];
         foreach($merged as $value => $counts) $rows[] = [$labelKey => (string) $value] + $counts;
-        usort($rows, function($a, $b) use ($rankBy) {
-            return ($b[$rankBy] <=> $a[$rankBy]) ?: (($b['uniques'] ?? 0) <=> ($a['uniques'] ?? 0));
+        // The label decides ties, so equal rows keep one order whichever source they came from.
+        usort($rows, function($a, $b) use ($rankBy, $labelKey) {
+            return ($b[$rankBy] <=> $a[$rankBy]) ?: (($b['uniques'] ?? 0) <=> ($a['uniques'] ?? 0)) ?: strcmp((string) $a[$labelKey], (string) $b[$labelKey]);
         });
         return array_slice($rows, 0, $limit);
     }
@@ -5298,8 +5361,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $out = ['views' => 0, 'uniques' => 0, 'sessions' => 0];
         if($split['raw']) {
             $where = $this->buildWhere($filters, $split['raw'], ["status_code <> 404"]);
-            $sql = "SELECT COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
-                    FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']}";
+            $hint = $this->overviewIndexHint($filters);
+            $sql = "SELECT COUNT(*) AS views, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
+                    FROM `" . self::HITS_TABLE . "`{$hint} WHERE {$where['sql']}";
             $stmt = $this->wire('database')->prepare($sql);
             $stmt->execute($where['params']);
             $row = $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
@@ -5319,7 +5383,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $showBots = !empty($this->botFilterEnabled) && !empty($this->bot404ShowBots);
         $filters = $showBots ? ['include_bots' => 1] : [];
         $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["status_code = 404"]);
-        $sql = "SELECT COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']}";
+        $sql = "SELECT COUNT(*) AS views, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques FROM `" . self::HITS_TABLE . "` WHERE {$where['sql']}";
         $stmt = $this->wire('database')->prepare($sql);
         $stmt->execute($where['params']);
         return $stmt->fetch(\PDO::FETCH_ASSOC) ?: ['views' => 0, 'uniques' => 0];
@@ -5422,9 +5486,24 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($split['agg']) {
             $indexed = $this->getAggregatedDailyTotals($split['agg']['start_date'], $split['agg']['end_date'], $filters);
         }
+        if($split['raw'] && empty($filters['page_id']) && empty($filters['include_bots'])) {
+            $first = max($split['raw']['start_date'], $this->getOldestRawHitDay());
+            $last = min($split['raw']['end_date'], date('Y-m-d', strtotime('-2 days')));
+            if($first <= $last) {
+                $stmt = $this->wire('database')->prepare("SELECT day, views, uniques, sessions FROM `" . self::TOTALS_TABLE . "` WHERE template = ? AND day BETWEEN ? AND ? ORDER BY day");
+                $stmt->execute([(string) ($filters['template'] ?? ''), $first, $last]);
+                $next = $first;
+                foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                    if($row['day'] !== $next) break;
+                    $indexed[$next] = $row;
+                    $next = date('Y-m-d', strtotime($next . ' +1 day'));
+                }
+                if($next > $first) $split['raw'] = $next > $split['raw']['end_date'] ? null : $this->getDateRangeBetween($next, $split['raw']['end_date']);
+            }
+        }
         if($split['raw']) {
             $where = $this->buildWhere($filters, $split['raw'], ["status_code <> 404"]);
-            $sql = "SELECT created_date AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+            $sql = "SELECT created_date AS day, COUNT(*) AS views, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                     FROM `" . self::HITS_TABLE . "`
                     WHERE {$where['sql']}
                     GROUP BY created_date
@@ -5463,7 +5542,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'end_date' => $day,
         ];
         $where = $this->buildWhere($filters, $range, ["status_code <> 404"]);
-        $sql = "SELECT created_hour AS hour, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+        $sql = "SELECT created_hour AS hour, COUNT(*) AS views, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                 FROM `" . self::HITS_TABLE . "`
                 WHERE {$where['sql']}
                 GROUP BY created_hour
@@ -5500,8 +5579,8 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 ) AS label,
                 utm_source, utm_medium, utm_campaign, utm_content,
                 COUNT(*) AS views,
-                COUNT(DISTINCT visitor_hash) AS uniques,
-                COUNT(DISTINCT session_hash) AS sessions
+                COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques,
+                COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                 FROM `" . self::HITS_TABLE . "`
                 WHERE {$where['sql']}
                 GROUP BY utm_source, utm_medium, utm_campaign, utm_content
@@ -5543,7 +5622,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     NULLIF(utm_content, '')
                 ) AS label,
                 COUNT(*) AS sessions,
-                COUNT(DISTINCT visitor_hash) AS uniques
+                COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques
                 FROM `" . self::ATTRIBUTION_TABLE . "`
                 WHERE created_at >= :start AND created_at <= :end" . $botClause . "
                   AND (utm_source != '' OR utm_medium != '' OR utm_campaign != '' OR utm_content != '')
@@ -5668,11 +5747,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $pathOr[] = $cond;
         }
         if($pathSelects) {
-            $sql = "SELECT session_hash, " . implode(', ', $pathSelects) . "
+            $sql = "SELECT CAST(session_hash AS BINARY) AS session_hash, " . implode(', ', $pathSelects) . "
                     FROM `" . self::HITS_TABLE . "`
                     WHERE created_at >= :start AND created_at <= :end" . $botClause . "
                       AND (" . implode(' OR ', $pathOr) . ")
-                    GROUP BY session_hash";
+                    GROUP BY CAST(session_hash AS BINARY)";
             try {
                 $stmt = $this->wire('database')->prepare($sql);
                 $stmt->execute($pathParams);
@@ -5711,11 +5790,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $eventOr[] = $cond;
         }
         if($eventSelects) {
-            $sql = "SELECT session_hash, " . implode(', ', $eventSelects) . "
+            $sql = "SELECT CAST(session_hash AS BINARY) AS session_hash, " . implode(', ', $eventSelects) . "
                     FROM `" . self::EVENTS_TABLE . "`
                     WHERE created_at >= :start AND created_at <= :end" . $botClause . "
                       AND (" . implode(' OR ', $eventOr) . ")
-                    GROUP BY session_hash";
+                    GROUP BY CAST(session_hash AS BINARY)";
             try {
                 $stmt = $this->wire('database')->prepare($sql);
                 $stmt->execute($eventParams);
@@ -5779,7 +5858,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $db = $this->wire('database');
         $where = $this->buildWhere($filters, $range, ["status_code != 404"]);
         $stmt = $db->prepare("SELECT page_id, IF(page_id > 0, '', path_hash) AS path_key, COUNT(*) AS views, MAX(id) AS last_id
-                FROM `" . self::HITS_TABLE . "`
+                FROM `" . self::HITS_TABLE . "`" . $this->overviewIndexHint($filters) . "
                 WHERE {$where['sql']}
                 GROUP BY page_id, path_key
                 ORDER BY views DESC
@@ -5806,7 +5885,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($hashes) $match[] = '(page_id = 0 AND path_hash IN (' . implode(',', $hashes) . '))';
         $where = $this->buildWhere($filters, $range, ["status_code != 404", '(' . implode(' OR ', $match) . ')']);
         $stmt = $db->prepare("SELECT page_id, IF(page_id > 0, '', path_hash) AS path_key,
-                       COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+                       COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                 FROM `" . self::HITS_TABLE . "`
                 WHERE {$where['sql']}
                 GROUP BY page_id, path_key");
@@ -5858,9 +5937,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // looking up every one of those hits again.
         $edge = "CASE WHEN status_code <> 404 THEN CONCAT(LPAD(id, 20, '0'), ':', page_id, ':', IF(page_id > 0, '', path_hash)) END";
         $select = "SELECT COUNT(*) AS hits, SUM(time_on_page) AS total_time, MIN({$edge}) AS first_hit, MAX({$edge}) AS last_hit
-                FROM `" . self::HITS_TABLE . "`
+                FROM `" . self::HITS_TABLE . "`" . $this->overviewIndexHint($filters) . "
                 WHERE {$where['sql']}
-                GROUP BY session_hash";
+                GROUP BY CAST(session_hash AS BINARY)";
         $key = md5(json_encode($where));
         if(isset($this->sessionSources[$key]) && time() - $this->sessionSources[$key]['at'] < 30) return $this->sessionSources[$key];
         $source = ['sql' => "({$select})", 'params' => $where['params'], 'at' => time()];
@@ -5874,8 +5953,24 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     `first_hit` VARCHAR(80) CHARACTER SET ascii NULL,
                     `last_hit` VARCHAR(80) CHARACTER SET ascii NULL
                 ) ENGINE=InnoDB");
-                $stmt = $db->prepare("INSERT INTO `{$table}` (`hits`, `total_time`, `first_hit`, `last_hit`) {$select}");
-                $stmt->execute($where['params']);
+                $writer = $db->pdo();
+                [$tempLimit, $heapLimit] = array_map('intval', $writer->query('SELECT @@session.tmp_table_size, @@session.max_heap_table_size')->fetch(\PDO::FETCH_NUM));
+                $cap = 256 * 1024 * 1024;
+                $restore = false;
+                try {
+                    if(min($tempLimit, $heapLimit) < $cap) {
+                        try {
+                            $writer->exec('SET SESSION tmp_table_size = ' . max($tempLimit, $cap) . ', SESSION max_heap_table_size = ' . max($heapLimit, $cap));
+                            $restore = true;
+                        } catch(\PDOException $ignored) {
+                            // The report can use the host's existing limits.
+                        }
+                    }
+                    $stmt = $writer->prepare("INSERT INTO `{$table}` (`hits`, `total_time`, `first_hit`, `last_hit`) {$select}");
+                    $stmt->execute($where['params']);
+                } finally {
+                    if($restore) $writer->exec("SET SESSION tmp_table_size = {$tempLimit}, SESSION max_heap_table_size = {$heapLimit}");
+                }
                 // Reads may go to another connection (replica setups); then this fails here.
                 $db->query("SELECT 1 FROM `{$table}` LIMIT 1")->fetchAll();
                 $source = ['sql' => "`{$table}`", 'params' => [], 'at' => time()];
@@ -6080,7 +6175,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if($field !== 'template') return $this->getDimensionRanking($field, 'label', $days, $limit, $filters);
         $where = $this->buildWhere($filters, $this->getDateRangeForDays($days), ["{$field} != ''"]);
         $sql = "SELECT {$field} AS label, COUNT(*) AS views
-                FROM `" . self::HITS_TABLE . "`
+                FROM `" . self::HITS_TABLE . "`" . $this->overviewIndexHint($filters) . "
                 WHERE {$where['sql']}
                 GROUP BY {$field}
                 ORDER BY views DESC
@@ -6269,9 +6364,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                 WHERE `created_at` >= :start AND `created_at` <= :end AND `is_bot` = 0");
             $stmt->execute($params);
             $out['human_hits'] = (int) $stmt->fetchColumn();
-            $stmt = $db->prepare("SELECT `bot_reason`, COUNT(*) AS hits, COUNT(DISTINCT `session_hash`) AS sessions
+            $stmt = $db->prepare("SELECT `bot_reason`, COUNT(*) AS hits, COUNT(DISTINCT CAST(`session_hash` AS BINARY)) AS sessions
                 FROM `" . self::HITS_TABLE . "`
-                WHERE `created_at` >= :start AND `created_at` <= :end AND `is_bot` <> 0
+                WHERE `created_at` >= :start AND `created_at` <= :end AND `is_bot` = 1
                 GROUP BY `bot_reason`");
             $stmt->execute($params);
             foreach($stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $r) {
@@ -6327,7 +6422,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             return $stmt->fetch(\PDO::FETCH_ASSOC) ?: ['events' => 0, 'uniques' => 0, 'sessions' => 0];
         }
         $where = $this->buildEventWhere($filters, $range, $group);
-        $sql = "SELECT COUNT(*) AS events, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+        $sql = "SELECT COUNT(*) AS events, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                 FROM `" . self::EVENTS_TABLE . "` WHERE {$where['sql']}";
         $stmt = $this->wire('database')->prepare($sql);
         $stmt->execute($where['params']);
@@ -6399,7 +6494,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     ORDER BY day ASC";
         } else {
             $where = $this->buildEventWhere($filters, $range, $group);
-            $sql = "SELECT created_date AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+            $sql = "SELECT created_date AS day, COUNT(*) AS views, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                     FROM `" . self::EVENTS_TABLE . "`
                     WHERE {$where['sql']}
                     GROUP BY created_date
@@ -6971,7 +7066,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $clauses[] = 'event_target LIKE :goal_event_target';
             $params[':goal_event_target'] = '%' . pwna_escape_like_term((string) $goal['event_target_contains']) . '%';
         }
-        $sql = "SELECT COUNT(*) AS conversions, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+        $sql = "SELECT COUNT(*) AS conversions, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                 FROM `" . self::EVENTS_TABLE . "` WHERE " . implode(' AND ', $clauses);
         $stmt = $this->wire('database')->prepare($sql);
         $stmt->execute($params);
@@ -6986,7 +7081,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $clauses[] = 'path LIKE :goal_path';
             $params[':goal_path'] = '%' . pwna_escape_like_term((string) $goal['path_contains']) . '%';
         }
-        $sql = "SELECT COUNT(*) AS conversions, COUNT(DISTINCT visitor_hash) AS uniques, COUNT(DISTINCT session_hash) AS sessions
+        $sql = "SELECT COUNT(*) AS conversions, COUNT(DISTINCT CAST(visitor_hash AS BINARY)) AS uniques, COUNT(DISTINCT CAST(session_hash AS BINARY)) AS sessions
                 FROM `" . self::HITS_TABLE . "` WHERE " . implode(' AND ', $clauses);
         $stmt = $this->wire('database')->prepare($sql);
         $stmt->execute($params);

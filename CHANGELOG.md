@@ -2,6 +2,19 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.52
+
+- **Faster reports on large sites.** Measured on a test site with about 1 million page views (30-day range, nothing cached): all dashboard reports together took 46 s in 1.0.51 and take 13.5 s now. The numbers are the same as before - every report was compared with 1.0.51 on the same data.
+- A new index on the hits table answers the summary, top pages, templates and the session reports (session quality, landing and exit pages) without reading the full rows.
+- Days that are closed (older than yesterday) come from the daily totals that the module already keeps: the daily chart, browsers, devices, operating systems and referrers no longer count those days again from the raw hits.
+- Visitor and session identifiers are compared byte by byte, which is faster and exact.
+- The session reports may use more memory for their temporary table while they run (up to 256 MB, restored afterwards) instead of writing it to disk.
+- Referrers with the same number of views are listed in alphabetical order.
+
+Most of these changes were proposed, written and measured by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/) - thank you.
+
+**Upgrade note:** the new index is built once during the upgrade. On a hits table with a million rows this took about 7 seconds on the test server and it needs about 20 % more disk space for that table. Small sites will not notice it.
+
 ## 1.0.51
 
 - **Funnel percentages were wrong for multiples of ten.** 100 % was shown as "1 %", 50 % as "5 %" - so the first step always read "1 % of start". The bars and session counts were right.

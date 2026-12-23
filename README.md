@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.52** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.53** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -39,7 +39,12 @@ The installer checks all of this first. If a requirement is missing, nothing is 
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.52
+## Latest release: 1.0.53
+
+- **The page no longer jumps when you open a tab.** While a tab was loading the page got short, the scrollbar disappeared and the layout moved sideways until the content arrived. A loading tab now keeps the height of the tab shown before it. Reported by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/).
+- The session reports (session quality, landing and exit pages) need about a third of the memory for their grouping, so on large ranges the database is less likely to move that work to disk. The results are unchanged.
+
+## Previous release: 1.0.52
 
 - **Faster reports on large sites.** Measured on a test site with about 1 million page views (30-day range, nothing cached): all dashboard reports together took 46 s in 1.0.51 and take 13.5 s now. The numbers are the same as before - every report was compared with 1.0.51 on the same data.
 - A new index on the hits table answers the summary, top pages, templates and the session reports (session quality, landing and exit pages) without reading the full rows.
@@ -51,13 +56,6 @@ Replace the module folder and run **Modules → Refresh**. Database changes are 
 Most of these changes were proposed, written and measured by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/) - thank you.
 
 **Upgrade note:** the new index is built once during the upgrade. On a hits table with a million rows this took about 7 seconds on the test server and it needs about 20 % more disk space for that table. Small sites will not notice it.
-
-## Previous release: 1.0.51
-
-- Fix: funnel percentages (100 % was shown as 1 %).
-- Same number format on all tabs, cleaner chart axis, more translated texts.
-- Consistent number format on the dashboard cards; remaining English texts translated.
-- Loading a tab no longer makes other admin requests wait (PHP session lock).
 
 ## Release 1.0.47
 

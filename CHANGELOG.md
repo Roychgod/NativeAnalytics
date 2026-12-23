@@ -2,6 +2,11 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.53
+
+- **The page no longer jumps when you open a tab.** While a tab was loading the page got short, the scrollbar disappeared and the layout moved sideways until the content arrived. A loading tab now keeps the height of the tab shown before it. Reported by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/).
+- The session reports (session quality, landing and exit pages) need about a third of the memory for their grouping, so on large ranges the database is less likely to move that work to disk. The results are unchanged.
+
 ## 1.0.52
 
 - **Faster reports on large sites.** Measured on a test site with about 1 million page views (30-day range, nothing cached): all dashboard reports together took 46 s in 1.0.51 and take 13.5 s now. The numbers are the same as before - every report was compared with 1.0.51 on the same data.

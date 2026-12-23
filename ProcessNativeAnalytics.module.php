@@ -6,7 +6,7 @@ class ProcessNativeAnalytics extends Process {
         return [
             'title' => 'NativeAnalytics Dashboard',
             'summary' => 'Dashboard for the NativeAnalytics module.',
-            'version' => 1052,
+            'version' => 1053,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'permission' => 'nativeanalytics-view',
             'icon' => 'area-chart',
@@ -807,6 +807,7 @@ protected function renderTechTab(array $ctx, array $data) {
       el.replaceWith(next);
       watch(next);
       (window.PWNA_inits || []).forEach(function(init){ try { init(); } catch(e) {} });
+      remember(next);
       if(next.getAttribute('data-pwna-stale') === '1') { if(renewed) state(tab, cfg.t.failed); else renew(tab); }
     }).catch(function(){
       busy[tab] = false;
@@ -830,12 +831,20 @@ protected function renderTechTab(array $ctx, array $data) {
       }).catch(function(){ state(tab, cfg.t.failed); });
     })();
   }
+  // A tab that is still loading keeps the height of the tab shown before it.
+  // Otherwise the page gets short for a moment, the scrollbar goes away and the layout jumps.
+  var lastHeight = 0;
+  function remember(el) { if(el && el.offsetHeight > 0 && el.getAttribute('data-pwna-pending') !== '1') lastHeight = el.offsetHeight; }
   window.PWNA_openTab = function(tab) {
     var el = body(tab);
-    if(el && el.getAttribute('data-pwna-pending') === '1') load(tab, false);
+    if(!el) return;
+    if(el.getAttribute('data-pwna-pending') !== '1') { remember(el); return; }
+    el.style.minHeight = Math.max(lastHeight, window.innerHeight) + 'px';
+    load(tab, false);
   };
   document.querySelectorAll('.pwna-tab-body').forEach(function(el){
     watch(el);
+    remember(el);
     if(el.getAttribute('data-pwna-stale') === '1') renew(el.getAttribute('data-pwna-tab'));
   });
 })();

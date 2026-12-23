@@ -4,9 +4,9 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.52';
+    const VERSION = '1.0.53';
     /** Same version as the integer used in module info. Read from code, never from the module info cache. */
-    const VERSION_INT = 1052;
+    const VERSION_INT = 1053;
     const OVERVIEW_INDEX = 'pwna_overview_cover';
     /** Bump when the bundled translation files in /languages/ change. */
     const TRANSLATIONS_VERSION = 6;
@@ -136,7 +136,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1052,
+            'version' => 1053,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
@@ -5935,7 +5935,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // "<hit id, zero-padded>:<page id>:<path hash if there is no page>". The
         // smallest / largest of a session names its first / last page, without
         // looking up every one of those hits again.
-        $edge = "CASE WHEN status_code <> 404 THEN CONCAT(LPAD(id, 20, '0'), ':', page_id, ':', IF(page_id > 0, '', path_hash)) END";
+        // Cast to ascii: as utf8mb4 the two values took four times the room in the
+        // database's in-memory grouping table, which pushed large ranges to disk.
+        $edge = "CASE WHEN status_code <> 404 THEN CAST(CONCAT(LPAD(id, 20, '0'), ':', page_id, ':', IF(page_id > 0, '', path_hash)) AS CHAR(64) CHARACTER SET ascii) END";
         $select = "SELECT COUNT(*) AS hits, SUM(time_on_page) AS total_time, MIN({$edge}) AS first_hit, MAX({$edge}) AS last_hit
                 FROM `" . self::HITS_TABLE . "`" . $this->overviewIndexHint($filters) . "
                 WHERE {$where['sql']}

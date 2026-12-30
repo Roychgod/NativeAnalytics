@@ -6,7 +6,7 @@ class ProcessNativeAnalytics extends Process {
         return [
             'title' => 'NativeAnalytics Dashboard',
             'summary' => 'Dashboard for the NativeAnalytics module.',
-            'version' => 1053,
+            'version' => 1054,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'permission' => 'nativeanalytics-view',
             'icon' => 'area-chart',
@@ -259,6 +259,7 @@ public function ___execute() {
  * Range, comparison and filters of the current request.
  */
 protected function getDashboardContext(NativeAnalytics $analytics) {
+    $analytics->markDatesForBrowser();
     $rangeMeta = $this->getRangeMeta($analytics);
     $pageId = (int) $this->input->get('page_id');
     $template = $this->sanitizer->name($this->input->get('template'));
@@ -625,7 +626,7 @@ protected function renderTechTab(array $ctx, array $data) {
     $techContent .= $this->renderBotTrafficPanel($botTraffic);
     if($this->user->hasPermission('nativeanalytics-manage')) {
         $techContent .= $this->renderManageActions();
-        $techContent .= $this->renderHealthPanel($analytics->getHealthSnapshot());
+        $techContent .= $this->renderHealthPanel($analytics->getHealthSnapshot(true));
     }
     return $techContent;
 }
@@ -671,6 +672,8 @@ protected function renderTechTab(array $ctx, array $data) {
         ];
         $language = $this->wire('user')->language;
         $this->dataContext = json_encode([
+            // stored results hold formatted dates
+            $analytics->getDateDisplayFormat() . ($analytics->marksDatesForBrowser() ? '|b' : ''),
             (string) $rangeMeta['selectedRange'], (int) $rangeMeta['rangeDays'], (string) $rangeMeta['fromDate'], (string) $rangeMeta['toDate'],
             $language ? (int) $language->id : 0,
         ]);
@@ -766,6 +769,46 @@ protected function renderTechTab(array $ctx, array $data) {
     var u = new URL(window.location.href);
     if(u.searchParams.has('pwna_fresh')) { u.searchParams.delete('pwna_fresh'); window.history.replaceState(null, '', u.toString()); }
   } catch(e) {}
+  // Dates arrive as ISO values between two invisible marks (U+2063) when the date
+  // format setting is "Same as your browser". Show them the way the date fields do.
+  (function(){
+    var mark = '\u2063', re = /\u2063(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?\u2063/g, fmtD, fmtT;
+    try {
+      fmtD = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' });
+      fmtT = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch(e) { return; }
+    function convert(text) {
+      return text.replace(re, function(m, y, mo, d, h, mi) {
+        var date = new Date(Number(y), Number(mo) - 1, Number(d), Number(h || 0), Number(mi || 0));
+        try { return (h === undefined ? fmtD : fmtT).format(date); } catch(e) { return m.split(mark).join(''); }
+      });
+    }
+    function apply(node) {
+      if(node.nodeType === 3) {
+        if(node.nodeValue.indexOf(mark) !== -1) node.nodeValue = convert(node.nodeValue);
+        return;
+      }
+      if(node.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(node.tagName)) return;
+      if((node.outerHTML || '').indexOf(mark) === -1) return;
+      var els = [node].concat(Array.prototype.slice.call(node.querySelectorAll('*')));
+      els.forEach(function(el){
+        if(/^(SCRIPT|STYLE)$/.test(el.tagName)) return;
+        Array.prototype.forEach.call(el.attributes, function(at){
+          if(at.value.indexOf(mark) !== -1) el.setAttribute(at.name, convert(at.value));
+        });
+        Array.prototype.forEach.call(el.childNodes, function(child){
+          if(child.nodeType === 3 && child.nodeValue.indexOf(mark) !== -1) child.nodeValue = convert(child.nodeValue);
+        });
+      });
+    }
+    window.PWNA_dateText = convert;
+    apply(document.body);
+    if(!window.MutationObserver) return;
+    // Tabs, live updates and tooltips add content later.
+    new MutationObserver(function(list){
+      list.forEach(function(m){ Array.prototype.forEach.call(m.addedNodes, apply); });
+    }).observe(document.body, { childList: true, subtree: true });
+  })();
   var busy = {};
   function body(tab) { return document.querySelector('.pwna-tab-body[data-pwna-tab="' + tab + '"]'); }
   function urlFor(base, tab) {
@@ -1331,6 +1374,18 @@ startxref
         // Post/Redirect/Get: a browser refresh must not repeat the action
         // (reset, purge, delete goal, block IP). Notices survive the redirect.
         $this->session->redirect($this->input->url(true));
+    }
+
+    /**
+     * A tracked path as a link to that page. Only paths of this site are linked:
+     * "//host" or anything that is not a plain path stays text.
+     */
+    protected function pathLink($path) {
+        $path = (string) $path;
+        $text = NativeAnalytics::h($path);
+        if($path === '' || $path[0] !== '/' || preg_match('~^/[/\\\\]|[\x00-\x1f]~', $path)) return $text;
+        $root = rtrim((string) $this->wire('config')->urls->root, '/');
+        return '<a class="pwna-path-link" href="' . NativeAnalytics::h($root . $path) . '">' . $text . '</a>';
     }
 
     protected function formatDate(NativeAnalytics $analytics, $value) {
@@ -2649,9 +2704,9 @@ protected function renderHelpIcon($text, $label = 'Help', $extraClass = '') {
 
         $mapped = [];
         foreach($rows as $row) {
-            $pageLabel = NativeAnalytics::h($row['current_path']);
+            $pageLabel = $this->pathLink($row['current_path']);
             if(!empty($row['page_title'])) {
-                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['current_path']) . '</span>';
+                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->pathLink($row['current_path']) . '</span>';
             }
             if((int) ($row['status_code'] ?? 200) === 404) {
                 $pageLabel .= '<br><span class="pwna-badge">404</span>';
@@ -2819,6 +2874,7 @@ protected function renderChartTooltipScript() {
             'pageId' => (int) $pageId,
             'template' => (string) $template,
             'canBlock' => $this->user->hasPermission('nativeanalytics-manage'),
+            'root' => rtrim((string) $this->wire('config')->urls->root, '/'),
             'csrfName' => $this->session->CSRF->getTokenName(),
             'csrfValue' => $this->session->CSRF->getTokenValue(),
             'chartGeometry' => $analytics->getChartGeometry(),
@@ -2858,7 +2914,8 @@ protected function renderChartTooltipScript() {
   function fmt(n, d, suf) {
     var num = Number(n || 0);
     try {
-      var out = new Intl.NumberFormat(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).format(num);
+      // Some languages (Slovenian, Spanish) leave four-digit numbers ungrouped: 7696 next to 10.794. Group all.
+      var out = new Intl.NumberFormat(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0, useGrouping: 'always' }).format(num);
       return out + (suf || '');
     } catch(e) { return String(num) + (suf || ''); }
   }
@@ -2903,9 +2960,11 @@ protected function renderChartTooltipScript() {
     var heads = cfg.canBlock ? '<th>' + esc(T.action) + '</th>' : '';
     var html = '<div class="pwna-table-wrap"><table class="pwna-table"><thead><tr><th>' + esc(T.page) + '</th><th>' + esc(T.device) + '</th><th>' + esc(T.browser) + '</th><th>' + esc(T.lastSeen) + '</th>' + heads + '</tr></thead><tbody>';
     rows.forEach(function(row){
-      var page = esc(row.current_path || '/');
+      var path = String(row.current_path || '/');
+      // Only plain paths of this site become links.
+      var page = /^\/(?![\/\\])[^\x00-\x1f]*$/.test(path) ? '<a class="pwna-path-link" href="' + esc((cfg.root || '') + path) + '">' + esc(path) + '</a>' : esc(path);
       var title = String(row.page_title || '').replace(/<[^>]*>/g, '').trim();
-      if(title) page = '<strong>' + esc(title) + '</strong><br><span class="pwna-muted">' + esc(row.current_path || '/') + '</span>';
+      if(title) page = '<strong>' + esc(title) + '</strong><br><span class="pwna-muted">' + page + '</span>';
       if(Number(row.status_code || 200) === 404) page += '<br><span class="pwna-badge">404</span>';
       html += '<tr><td>' + page + '</td><td>' + esc(row.device_type || '') + '</td><td>' + esc(row.browser || '') + '</td><td>' + esc(row.last_seen_at || '') + '</td>';
       if(cfg.canBlock) html += '<td>' + blockForm(row.ip_hash || '') + '</td>';
@@ -2951,7 +3010,7 @@ protected function renderChartTooltipScript() {
         var label = wrap.querySelector('[data-pwna-grid-label="' + i + '"]');
         if(grid){ grid.setAttribute('y1', String(Math.round(y2 * 100) / 100)); grid.setAttribute('y2', String(Math.round(y2 * 100) / 100)); }
         // few views: several steps round to the same number, write it once
-        if(label){ label.setAttribute('y', String(Math.round((y2 + 4) * 100) / 100)); label.textContent = (i > 0 && v === Math.round((max / 4) * (i - 1))) ? '' : String(v); }
+        if(label){ label.setAttribute('y', String(Math.round((y2 + 4) * 100) / 100)); label.textContent = (i > 0 && v === Math.round((max / 4) * (i - 1))) ? '' : fmt(v, 0); }
       }
     });
   }
@@ -3137,7 +3196,7 @@ HTML;
 
         $rows = [];
         foreach($unvisited['rows'] as $row) {
-            $label = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>';
+            $label = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->pathLink($row['path']) . '</span>';
             $edit = $row['edit_url'] !== '' ? '<a href="' . NativeAnalytics::h($row['edit_url']) . ('">' . __('Edit', __FILE__) . '</a>') : '';
             $rows[] = [$label, NativeAnalytics::h((string) $row['template']), NativeAnalytics::h($this->formatDate($analytics, $row['modified'])), $edit];
         }
@@ -3152,9 +3211,9 @@ HTML;
     protected function mapTrendRows(array $rows) {
         $mapped = [];
         foreach($rows as $row) {
-            $label = NativeAnalytics::h((string) $row['path']);
+            $label = $this->pathLink($row['path']);
             if(!empty($row['page_title'])) {
-                $label = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>';
+                $label = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->pathLink($row['path']) . '</span>';
             }
             $pct = $row['change_pct'];
             $change = $pct === null
@@ -3197,9 +3256,9 @@ HTML;
     protected function mapTopPages(array $rows) {
         $mapped = [];
         foreach($rows as $row) {
-            $pageLabel = NativeAnalytics::h($row['path']);
+            $pageLabel = $this->pathLink($row['path']);
             if(!empty($row['page_title'])) {
-                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>'; 
+                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->pathLink($row['path']) . '</span>'; 
             }
             $mapped[] = [$pageLabel, $this->num((int) $row['views']), $this->num((int) $row['uniques']), $this->num((int) $row['sessions'])];
         }
@@ -3209,9 +3268,9 @@ HTML;
     protected function mapSessionPageRows(array $rows) {
         $mapped = [];
         foreach($rows as $row) {
-            $pageLabel = NativeAnalytics::h($row['path']);
+            $pageLabel = $this->pathLink($row['path']);
             if(!empty($row['page_title'])) {
-                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . NativeAnalytics::h((string) $row['path']) . '</span>'; 
+                $pageLabel = '<strong>' . NativeAnalytics::h(strip_tags((string) $row['page_title'])) . '</strong><br><span class="pwna-muted">' . $this->pathLink($row['path']) . '</span>'; 
             }
             $mapped[] = [$pageLabel, $this->num((int) ($row['sessions'] ?? 0))];
         }

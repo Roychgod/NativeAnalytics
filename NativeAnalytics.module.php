@@ -4,12 +4,14 @@ require_once __DIR__ . '/lib/like-escape.php';
 
 class NativeAnalytics extends WireData implements Module, ConfigurableModule {
 
-    const VERSION = '1.0.53';
+    const VERSION = '1.0.54';
     /** Same version as the integer used in module info. Read from code, never from the module info cache. */
-    const VERSION_INT = 1053;
+    const VERSION_INT = 1054;
     const OVERVIEW_INDEX = 'pwna_overview_cover';
+    // Invisible separator around a date that the dashboard script formats.
+    const DATE_MARK = "\u{2063}";
     /** Bump when the bundled translation files in /languages/ change. */
-    const TRANSLATIONS_VERSION = 6;
+    const TRANSLATIONS_VERSION = 7;
 
     /**
      * Markers that no person's browser carries. Used by the client tracker
@@ -50,6 +52,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     /** @var string|null Request cache for getAggregateBoundaryDay(). */
     protected $aggregateBoundaryDay = null;
     protected $overviewCoverAvailable = null;
+    protected $browserDates = false;
 
     protected $defaults = [
         'schemaCheckedVersion' => 0,
@@ -75,7 +78,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         'ipBlocklist' => '',
         'searchQueryVars' => 'q,s,search',
         'dashboardDefaultRange' => '30d',
-        'displayDateFormat' => 'site_default',
+        'displayDateFormat' => 'browser',
         'showPageEditAnalytics' => 1,
         'hashSalt' => '',
         'eventTrackingEnabled' => 1,
@@ -136,7 +139,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return [
             'title' => 'NativeAnalytics',
             'summary' => 'Native first-party analytics dashboard for ProcessWire with traffic, acquisition channels, funnels, compare, exports, event tracking and goals.',
-            'version' => 1053,
+            'version' => 1054,
             'author' => 'Pyxios - Roych (www.pyxios.com)',
             'href' => 'https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/',
             'repo' => 'https://github.com/Roychgod/NativeAnalytics',
@@ -675,6 +678,23 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         // device-detector cache keys carry the library version, so files from an older
         // bundled copy are never read again. Drop them on module upgrade; regenerable.
         if((int) $fromVersion !== (int) $toVersion) $this->clearDeviceDetectorCache();
+
+        if((int) $fromVersion < 1054) {
+            // Dates follow the browser now, like the numbers and the date fields do.
+            // A format somebody chose (in the module or in $config->dateFormat) is kept.
+            try {
+                $modules = $this->wire('modules');
+                $cfg = $modules->getConfig($this);
+                $untouchedSite = (string) $this->wire('config')->dateFormat === 'Y-m-d H:i:s';
+                if(is_array($cfg) && ($cfg['displayDateFormat'] ?? '') === 'site_default' && $untouchedSite) {
+                    $cfg['displayDateFormat'] = 'browser';
+                    $modules->saveConfig($this, $cfg);
+                    $this->displayDateFormat = 'browser';
+                }
+            } catch(\Throwable $e) {
+                // non-fatal
+            }
+        }
 
         if((int) $fromVersion < 1024) {
             try {
@@ -1549,7 +1569,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'privacyWireStorageKey' => 'privacywire',
             'privacyWireGroups' => 'statistics,marketing',
             'privacyWireConsentCookieMaxAge' => 31536000,
-            'displayDateFormat' => 'site_default',
+            'displayDateFormat' => 'browser',
             'monthlyReportsEnabled' => 0,
             'monthlyReportRecipients' => '',
             'monthlyReportSendDay' => 1,
@@ -2269,7 +2289,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         $f->showIf = 'trackingEnabled=1';
         $f->label = __('Display date format', __FILE__);
         $f->description = __('Choose how dates should be shown in the analytics dashboard.', __FILE__);
+        $f->notes = __('"Same as your browser" shows dates the way the date fields of the dashboard do. Exports and e-mail reports use the site default then.', __FILE__);
         $f->addOptions([
+            'browser' => __('Same as your browser', __FILE__),
             'site_default' => __('Site default', __FILE__),
             'l, j F Y' => __('Tuesday, 14 April 2026 [l, j F Y]', __FILE__),
             'j F Y' => __('14 April 2026 [j F Y]', __FILE__),
@@ -2303,7 +2325,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             'n/j/y' => '4/14/26 [n/j/y]',
             'n.j.y' => '4.14.26 [n.j.y]',
         ]);
-        $f->value = $data['displayDateFormat'] ?? 'site_default';
+        $f->value = $data['displayDateFormat'] ?? 'browser';
         $wrapper->add($f);
 
         $f = $wire->modules->get('InputfieldText');
@@ -3040,6 +3062,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
         // Only reads from here on: do not keep other admin requests of this user waiting.
         if(function_exists('session_write_close')) @session_write_close();
+        $this->markDatesForBrowser(); // only the dashboard reads this endpoint
         $input = $this->wire('input');
         $days = max(1, min(365, (int) ($input->get('range_days') ?: 30)));
         $minutes = max(1, min(60, (int) ($input->get('minutes') ?: (int) $this->realtimeWindowMinutes)));
@@ -3119,7 +3142,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
                     'summary404' => $this->get404Summary($rangeSpec),
                     'sessionQuality' => $this->getSessionQuality($rangeSpec, $filters),
                     'chartLatest' => $this->getChartLatestSlots($rangeSpec, $filters),
-                    'health' => $this->getHealthSnapshot(), // row counts of all tables
+                    'health' => $this->getHealthSnapshot(true), // row counts of all tables
                 ];
                 $this->saveReportCache($key, $totals, 0, 300);
             }
@@ -6597,8 +6620,9 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
     }
 
     public function getDateDisplayFormat() {
-        $selected = trim((string) ($this->displayDateFormat ?? 'site_default'));
-        if($selected !== '' && $selected !== 'site_default') return $selected;
+        $selected = trim((string) ($this->displayDateFormat ?? 'browser'));
+        // "browser": the dashboard formats dates in the browser; everything else uses the site default.
+        if($selected !== '' && $selected !== 'site_default' && $selected !== 'browser') return $selected;
         // $config->dateFormat is a datetime format (PW core default "Y-m-d H:i:s"),
         // so strip the time component to keep this a date-only format.
         $siteFormat = (string) ($this->wire('config')->dateFormat ?? '');
@@ -6620,10 +6644,24 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         return rtrim($format) . ' H:i';
     }
 
+    /**
+     * Dashboard only: write dates as marked ISO values, which the dashboard script
+     * shows in the format of the browser. Has no effect unless the date format
+     * setting is "Same as your browser".
+     */
+    public function markDatesForBrowser($on = true) {
+        $this->browserDates = (bool) $on;
+    }
+
+    public function marksDatesForBrowser() {
+        return $this->browserDates && trim((string) ($this->displayDateFormat ?? 'browser')) === 'browser';
+    }
+
     public function formatDisplayDate($value) {
         if(!$value) return '';
         $ts = is_numeric($value) ? (int) $value : strtotime((string) $value);
         if(!$ts) return (string) $value;
+        if($this->marksDatesForBrowser()) return self::DATE_MARK . date('Y-m-d', $ts) . self::DATE_MARK;
         return date($this->getDateDisplayFormat(), $ts);
     }
 
@@ -6631,6 +6669,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         if(!$value) return '';
         $ts = is_numeric($value) ? (int) $value : strtotime((string) $value);
         if(!$ts) return (string) $value;
+        if($this->marksDatesForBrowser()) return self::DATE_MARK . date('Y-m-d H:i', $ts) . self::DATE_MARK;
         return date($this->getDateTimeDisplayFormat(), $ts);
     }
 
@@ -7417,7 +7456,10 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
         }
     }
 
-    public function getHealthSnapshot() {
+    /**
+     * @param bool $forDisplay Dates in the display format instead of the database format
+     */
+    public function getHealthSnapshot($forDisplay = false) {
         $db = $this->wire('database');
         $snapshot = [
             'module_dir' => $this->getModuleDirName(),
@@ -7465,6 +7507,11 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $snapshot['last_event_at'] = (string) $db->query("SELECT created_at FROM `" . self::EVENTS_TABLE . "` ORDER BY id DESC LIMIT 1")->fetchColumn();
         } catch(\Throwable $e) {
             $snapshot['last_event_at'] = '';
+        }
+        if($forDisplay) {
+            foreach(['last_hit_at', 'last_session_at', 'last_event_at'] as $key) {
+                if($snapshot[$key] !== '') $snapshot[$key] = $this->formatDisplayDateTime($snapshot[$key]);
+            }
         }
         return $snapshot;
     }
@@ -7695,7 +7742,7 @@ class NativeAnalytics extends WireData implements Module, ConfigurableModule {
             $axisLabel = ($i > 0 && $v === (int) round(($max / 4) * ($i - 1))) ? '' : $v; // few views: write a repeated number once
             $y = $padY + $plotHeight - (($v / $max) * $plotHeight);
             $html .= '<line x1="' . $padX . '" y1="' . round($y, 2) . '" x2="' . ($padX + $plotWidth) . '" y2="' . round($y, 2) . '" class="pwna-grid" data-pwna-grid="' . $i . '" />';
-            $html .= '<text x="8" y="' . (round($y, 2) + 4) . '" class="pwna-label" data-pwna-grid-label="' . $i . '">' . $axisLabel . '</text>';
+            $html .= '<text x="8" y="' . (round($y, 2) + 4) . '" class="pwna-label" data-pwna-grid-label="' . $i . '"' . ($axisLabel === '' ? '' : ' data-pwna-number="' . $axisLabel . '|0"') . '>' . $axisLabel . '</text>';
         }
         $html .= '<polyline fill="none" class="pwna-line" points="' . implode(' ', $points) . '" />';
         $html .= implode('', $circles);

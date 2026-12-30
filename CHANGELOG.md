@@ -2,6 +2,16 @@
 
 Full release history, newest first. The README only lists the two latest releases.
 
+## 1.0.54
+
+- **Dates follow your browser**, like the numbers and the date fields above the reports already do. "Data from 2026-12-24 22:09" now reads "24. 12. 2026, 22:09" in a Slovenian browser and "12/24/2026, 10:09 PM" in a US one. This is the new option "Same as your browser" under *Display date format*, and it is the default. A format you chose there, or a `$config->dateFormat` of your own, is kept. CSV, PDF, DOCX and e-mail reports use the site default as before.
+- **Paths are links.** In Top pages, landing and exit pages, page trends, pages without visits and current visitors you can click the path to open the page. The link opens in the same tab unless you choose otherwise.
+- Four-digit numbers are grouped like larger ones, on the chart axis too. In some languages (Slovenian, Spanish) the browser left them ungrouped, so "7696" stood next to "10.794".
+- The dates under System → health (last hit, session, event) use the chosen date format too.
+- A changed date format shows at once; before, stored results kept the old format for a few minutes.
+
+Dates and links were suggested by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/).
+
 ## 1.0.53
 
 - **The page no longer jumps when you open a tab.** While a tab was loading the page got short, the scrollbar disappeared and the layout moved sideways until the content arrived. A loading tab now keeps the height of the tab shown before it. Reported by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/).

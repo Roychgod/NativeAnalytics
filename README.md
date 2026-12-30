@@ -2,7 +2,7 @@
 
 First-party analytics for ProcessWire. All tracking data stays in your own database: no Google Analytics, no external scripts, no remote APIs.
 
-**Current version: 1.0.53** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
+**Current version: 1.0.54** · [Changelog](https://github.com/Roychgod/NativeAnalytics/blob/main/CHANGELOG.md) · [Forum thread](https://processwire.com/talk/topic/31808-native-analytics-%E2%80%94-a-native-analytics-module-for-processwire/)
 
 ## Features
 
@@ -39,23 +39,20 @@ The installer checks all of this first. If a requirement is missing, nothing is 
 
 Replace the module folder and run **Modules → Refresh**. Database changes are applied automatically.
 
-## Latest release: 1.0.53
+## Latest release: 1.0.54
+
+- **Dates follow your browser**, like the numbers and the date fields above the reports already do. "Data from 2026-12-24 22:09" now reads "24. 12. 2026, 22:09" in a Slovenian browser and "12/24/2026, 10:09 PM" in a US one. This is the new option "Same as your browser" under *Display date format*, and it is the default. A format you chose there, or a `$config->dateFormat` of your own, is kept. CSV, PDF, DOCX and e-mail reports use the site default as before.
+- **Paths are links.** In Top pages, landing and exit pages, page trends, pages without visits and current visitors you can click the path to open the page. The link opens in the same tab unless you choose otherwise.
+- Four-digit numbers are grouped like larger ones, on the chart axis too. In some languages (Slovenian, Spanish) the browser left them ungrouped, so "7696" stood next to "10.794".
+- The dates under System → health (last hit, session, event) use the chosen date format too.
+- A changed date format shows at once; before, stored results kept the old format for a few minutes.
+
+Dates and links were suggested by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/).
+
+## Previous release: 1.0.53
 
 - **The page no longer jumps when you open a tab.** While a tab was loading the page got short, the scrollbar disappeared and the layout moved sideways until the content arrived. A loading tab now keeps the height of the tab shown before it. Reported by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/).
 - The session reports (session quality, landing and exit pages) need about a third of the memory for their grouping, so on large ranges the database is less likely to move that work to disk. The results are unchanged.
-
-## Previous release: 1.0.52
-
-- **Faster reports on large sites.** Measured on a test site with about 1 million page views (30-day range, nothing cached): all dashboard reports together took 46 s in 1.0.51 and take 13.5 s now. The numbers are the same as before - every report was compared with 1.0.51 on the same data.
-- A new index on the hits table answers the summary, top pages, templates and the session reports (session quality, landing and exit pages) without reading the full rows.
-- Days that are closed (older than yesterday) come from the daily totals that the module already keeps: the daily chart, browsers, devices, operating systems and referrers no longer count those days again from the raw hits.
-- Visitor and session identifiers are compared byte by byte, which is faster and exact.
-- The session reports may use more memory for their temporary table while they run (up to 256 MB, restored afterwards) instead of writing it to disk.
-- Referrers with the same number of views are listed in alphabetical order.
-
-Most of these changes were proposed, written and measured by [@matjazp](https://processwire.com/talk/profile/2202-matjazp/) - thank you.
-
-**Upgrade note:** the new index is built once during the upgrade. On a hits table with a million rows this took about 7 seconds on the test server and it needs about 20 % more disk space for that table. Small sites will not notice it.
 
 ## Release 1.0.47
 
